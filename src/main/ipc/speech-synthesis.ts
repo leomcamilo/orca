@@ -66,19 +66,19 @@ export function registerSpeechSynthesisHandlers(ipc: IpcHandleRegistrar, store: 
     trusted(event)
     return speechSynthesisUsage.read()
   })
-  ipc.handle('speech:getElevenLabsKeyStatus', (event) => {
+  ipc.handle('speech:getElevenLabsKeyStatus', async (event) => {
     trusted(event)
-    return { configured: hasElevenLabsApiKey() }
+    return { configured: await hasElevenLabsApiKey() }
   })
-  ipc.handle('speech:saveElevenLabsApiKey', (event, apiKey: unknown) => {
+  ipc.handle('speech:saveElevenLabsApiKey', async (event, apiKey: unknown) => {
     trusted(event)
-    saveElevenLabsApiKey(apiKey)
-    return { configured: hasElevenLabsApiKey() }
+    await saveElevenLabsApiKey(apiKey)
+    return { configured: await hasElevenLabsApiKey() }
   })
-  ipc.handle('speech:clearElevenLabsApiKey', (event) => {
+  ipc.handle('speech:clearElevenLabsApiKey', async (event) => {
     trusted(event)
-    clearElevenLabsApiKey()
-    return { configured: hasElevenLabsApiKey() }
+    await clearElevenLabsApiKey()
+    return { configured: await hasElevenLabsApiKey() }
   })
   ipc.handle('speech:listElevenLabsVoices', (event) => {
     trusted(event)
@@ -88,13 +88,13 @@ export function registerSpeechSynthesisHandlers(ipc: IpcHandleRegistrar, store: 
     trusted(event)
     return summarizeOpenAiCompatibleSpeechVoice()
   })
-  ipc.handle('speech:saveOpenAiCompatibleSpeechVoice', (event, input: unknown) => {
+  ipc.handle('speech:saveOpenAiCompatibleSpeechVoice', async (event, input: unknown) => {
     trusted(event)
-    saveOpenAiCompatibleSpeechVoice(input)
+    await saveOpenAiCompatibleSpeechVoice(input)
     return summarizeOpenAiCompatibleSpeechVoice()
   })
-  ipc.handle('speech:clearOpenAiCompatibleSpeechVoice', (event) => {
+  ipc.handle('speech:clearOpenAiCompatibleSpeechVoice', async (event) => {
     trusted(event)
-    clearOpenAiCompatibleSpeechVoice()
+    await clearOpenAiCompatibleSpeechVoice()
   })
 }
