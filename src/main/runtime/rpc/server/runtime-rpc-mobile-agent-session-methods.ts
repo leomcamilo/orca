@@ -59,6 +59,9 @@ export const MOBILE_AGENT_SESSION_RPC_METHODS = [
   'agentSession.rewind',
   // File-checkpoint availability for "Rewind files too"; gated on AGENT_SESSION_REWIND_FILES_RUNTIME_CAPABILITY.
   'agentSession.rewindCheckpoint',
+  // Codex Voice mode on the phone, which owns the media; phones gate on agent-session.codex-voice.phone.v1.
+  'agentSession.codexVoices',
+  'agentSession.voiceConversation',
   // History's interrupted-chats banner and its Resume all; phones gate on agent-session.restart-resume.phone.v1.
   'agentSession.restartResumable',
   'agentSession.restartContinue',
