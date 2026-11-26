@@ -33,6 +33,7 @@ import {
   directPairingsParamsSchema,
   directPairingsResultSchema
 } from './bridge-direct-pairings-verb'
+import { BRIDGE_VOICE_VERB, voiceParamsSchema, voiceResultSchema } from './bridge-voice-verb'
 import { PAGE_STORAGE_MAX_KEY_CHARS } from '../../page-storage/page-storage-keys'
 import {
   isOfficeDocumentMime,
@@ -66,7 +67,8 @@ export const BRIDGE_NATIVE_VERB_NAMES = [
   'native.a11y.announce',
   'native.link.open',
   BRIDGE_SHARED_AGENTS_VERB,
-  BRIDGE_DIRECT_PAIRINGS_VERB
+  BRIDGE_DIRECT_PAIRINGS_VERB,
+  BRIDGE_VOICE_VERB
 ] as const
 
 export type BridgeNativeVerb = (typeof BRIDGE_NATIVE_VERB_NAMES)[number]
@@ -290,6 +292,10 @@ export const BRIDGE_NATIVE_VERBS: Readonly<Record<BridgeNativeVerb, BridgeNative
   [BRIDGE_DIRECT_PAIRINGS_VERB]: {
     params: directPairingsParamsSchema,
     result: directPairingsResultSchema
+  },
+  [BRIDGE_VOICE_VERB]: {
+    params: voiceParamsSchema,
+    result: voiceResultSchema
   }
 }
 

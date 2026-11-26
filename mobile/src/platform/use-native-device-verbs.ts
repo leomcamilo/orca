@@ -23,6 +23,8 @@ import { discardStagedMedia, nativeMediaDeviceDeps } from './media-picking/nativ
 import { recomputeOn } from '../hooks/recompute-on'
 import { BRIDGE_DIRECT_PAIRINGS_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-direct-pairings-verb'
 import { directPairingInstallationIds } from '../host-descriptors/direct-pairing-installations'
+import { useNativeVoiceCall } from './voice/use-native-voice-call'
+import { BRIDGE_VOICE_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-voice-verb'
 
 export type NativeDeviceVerb = Exclude<
   BridgeNativeVerb,
@@ -59,6 +61,8 @@ export function useNativeDeviceVerbs(
     [sessionId]
   )
   useEffect(() => () => speech.dispose(), [speech])
+  // Voice mode is the exception: it belongs to the host's screen, so a reloaded document keeps its call.
+  const voice = useNativeVoiceCall(hostId)
   return useMemo(
     () => (verb, params) => {
       if (verb === 'native.clipboard.write' || verb === 'native.clipboard.read') {
@@ -66,6 +70,9 @@ export function useNativeDeviceVerbs(
       }
       if (verb === 'native.speech.act') {
         return speech.serve(params)
+      }
+      if (verb === BRIDGE_VOICE_VERB) {
+        return voice(params)
       }
       if (verb === 'native.a11y.announce') {
         return Promise.resolve(serveNativeAnnounceVerb(params))
@@ -92,6 +99,6 @@ export function useNativeDeviceVerbs(
       }
       return verb.startsWith('native.audio.') ? audio.serve(verb, params) : serveMedia(verb, params)
     },
-    [audio, hostId, serveMedia, speech]
+    [audio, hostId, serveMedia, speech, voice]
   )
 }
