@@ -169,6 +169,10 @@ function decimalInWords(whole: string, fraction: string): string {
   return `${numberInWords(Number(whole))} vírgula ${fractionWords}`
 }
 
+function amountOf(text: string): number {
+  return Number(text.replace(',', '.'))
+}
+
 function amountInWords(text: string): string {
   const [whole, fraction] = text.replace(/\./g, '').split(',')
   return fraction ? decimalInWords(whole, fraction) : numberInWords(Number(whole))
@@ -195,6 +199,20 @@ function spelled(acronym: string): string {
     .join(' ')
 }
 
+// A plural acronym is said with its last letter in the plural: "a pê ís", "pê erres".
+const STRESSED_PLURALS: Record<string, string> = { a: 'ás', i: 'ís', u: 'ús' }
+
+function spelledPlural(acronym: string): string {
+  const last = LETTERS[acronym.at(-1) ?? ''] ?? ''
+  const plural = STRESSED_PLURALS[last] ?? (last.endsWith('s') ? last : `${last}s`)
+  return [spelled(acronym.slice(0, -1)), plural].filter(Boolean).join(' ')
+}
+
+// Before a day and month with one digit each, these make it a date; elsewhere "3/5" counts.
+const DATE_CUE = /(?:^|\s)(?:dia|em|desde|até|entre)\s+$/i
+// Before eight digits in two groups of four, these make them a phone number, not a range.
+const PHONE_CUE = /(?:\(\d{2}\)|\b(?:tel|telefone|fone|ligue|ligar|whatsapp|celular)\b)[\s.:]*$/i
+
 export type SpokenPortugueseOptions = {
   /** Respell common English terms for a voice that reads them with Portuguese rules. */
   respellEnglish: boolean
@@ -204,10 +222,13 @@ export type SpokenPortugueseOptions = {
  *  units and acronyms in words. */
 export function spokenPortuguese(text: string, options: SpokenPortugueseOptions): string {
   let spoken = text
-    // 13/11/2026, 06/01/2027, 13/11
+    // 13/11/2026, 06/01/2027, 13/11; "3/5 testes" is a count.
     .replace(
       /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g,
-      (match, day: string, month: string, year?: string) => {
+      (match, day: string, month: string, year: string | undefined, at: number, line: string) => {
+        if (!year && `${day}${month}`.length === 2 && !DATE_CUE.test(line.slice(0, at))) {
+          return `${numberInWords(Number(day))} de ${numberInWords(Number(month))}`
+        }
         const monthName = MONTHS[Number(month) - 1]
         if (!monthName || Number(day) < 1 || Number(day) > 31) {
           return match
@@ -241,8 +262,18 @@ export function spokenPortuguese(text: string, options: SpokenPortugueseOptions)
         ? match
         : `${hoursInWords(Number(hour))} ${hoursUnit(Number(hour))}${minute && Number(minute) > 0 ? ` e ${numberInWords(Number(minute))}` : ''}`
     )
-    // 99876-5432, 24210-346: a phone number or postal code.
-    .replace(/\b(?:\d{4,5}-\d{4}|\d{5}-\d{3})\b/g, digitsInWords)
+    // 99876-5432, 24210-346: a phone number or postal code; 3333-4444 only after a phone cue.
+    .replace(/\b(?:\d{4,5}-\d{4}|\d{5}-\d{3})\b/g, (match, at: number, line: string) =>
+      /^\d{4}-\d{4}$/.test(match) && !PHONE_CUE.test(line.slice(0, at))
+        ? match
+        : digitsInWords(match)
+    )
+    // 8000-8080, 2020-2026, 0,8-1,7 s: a range.
+    .replace(
+      /\b(\d{1,6}(?:,\d+)?)\s?[-–]\s?(\d{1,6}(?:,\d+)?)\b/g,
+      (match, from: string, to: string) =>
+        amountOf(to) > amountOf(from) ? `${from} a ${to}` : match
+    )
     // 1.4.258-leo.6: a version, read part by part.
     .replace(
       /\b(\d+(?:\.\d+){2,})(-[A-Za-z]+(?:\.\d+)?)?/g,
@@ -288,7 +319,7 @@ export function spokenPortuguese(text: string, options: SpokenPortugueseOptions)
       if (WORD_ACRONYMS.has(acronym)) {
         return word.toLowerCase()
       }
-      return spelled(acronym) + (word.endsWith('s') ? 's' : '')
+      return word.endsWith('s') ? spelledPlural(acronym) : spelled(acronym)
     })
   if (options.respellEnglish) {
     spoken = spoken.replace(/\b[A-Za-z]+\b/g, (word) => {

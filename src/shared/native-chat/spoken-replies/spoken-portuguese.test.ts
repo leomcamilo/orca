@@ -49,6 +49,20 @@ describe('spokenPortuguese', () => {
     )
   })
 
+  it('reads counts, ranges and plural acronyms as said, and a short date only after a date word', () => {
+    expect(
+      spokenPortuguese(
+        'Passaram 3/5 testes, passo 1/2, nas portas 8000-8080 em 0,8-1,7 s, com as APIs. Vence em 5/7.',
+        { respellEnglish: false }
+      )
+    ).toBe(
+      'Passaram três de cinco testes, passo um de dois, nas portas oito mil a oito mil e oitenta em zero vírgula oito a um vírgula sete segundos, com as a pê ís. Vence em cinco de julho.'
+    )
+    expect(spokenPortuguese('Telefone 3333-4444.', { respellEnglish: false })).toBe(
+      'Telefone três três três três, quatro quatro quatro quatro.'
+    )
+  })
+
   it('respells common English terms only for a voice that reads them with Portuguese rules', () => {
     expect(spokenPortuguese('O build passou no gate.', { respellEnglish: true })).toBe(
       'O bíld passou no gueit.'
