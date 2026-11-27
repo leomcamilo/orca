@@ -3,7 +3,7 @@ import { spokenVoiceCommand } from './spoken-voice-commands'
 
 describe('spokenVoiceCommand', () => {
   it('takes "para" and "calar" said alone, however the transcript writes them', () => {
-    for (const heard of ['para', 'Para.', 'Pára!', 'para, para', 'Pare.', 'Stop.']) {
+    for (const heard of ['para', 'Para.', 'Pára!', 'para, para', 'Pare.', 'Para tudo!', 'Stop.']) {
       expect(spokenVoiceCommand(heard)).toBe('stop')
     }
     for (const heard of ['Calar.', 'Cala!', 'Cala-se.', 'Silêncio.', 'Psiu!', 'Para de falar.']) {

@@ -5,6 +5,8 @@ export type SpokenVoiceCommand = 'stop' | 'quiet'
 // The commands in the app's two languages, said alone: inside a sentence they are part of what
 // the person says. "Para de ler" stays out: it can be an instruction to the agent.
 const STOP_WORDS = new Set(['para', 'pare', 'parar', 'stop'])
+// A lone "para" is often heard as another word; "para tudo" rarely is.
+const STOP_PHRASES = new Set(['para tudo', 'pare tudo'])
 const QUIET_WORDS = new Set(['cala', 'calar', 'cale', 'silencio', 'psiu', 'xiu', 'shh', 'quiet'])
 const QUIET_PHRASES = new Set([
   'cala a boca',
@@ -31,7 +33,11 @@ export function spokenVoiceCommand(text: string): SpokenVoiceCommand | null {
   if (words.length === 0) {
     return null
   }
-  if (QUIET_PHRASES.has(words.join(' '))) {
+  const phrase = words.join(' ')
+  if (STOP_PHRASES.has(phrase)) {
+    return 'stop'
+  }
+  if (QUIET_PHRASES.has(phrase)) {
     return 'quiet'
   }
   if (words.length > MOST_REPEATS) {

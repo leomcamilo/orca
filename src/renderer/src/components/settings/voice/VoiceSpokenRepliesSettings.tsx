@@ -143,7 +143,7 @@ export function VoiceSpokenRepliesSettings({
         )}
         description={t(
           'components.settings.voice.spokenReplies.listenWhileWorkingDescription',
-          'While a chat listens for your turn, the microphone also stays open as the agent thinks and works. What you say waits in the draft and goes once it finishes, after the reply is read. Say "stop" alone to stop the agent.'
+          'While a chat listens for your turn, the microphone also stays open as the agent thinks and works. What you say waits in the draft and goes once it finishes, after the reply is read. Say "stop" alone to stop the agent, or "quiet" to quiet a reply being read.'
         )}
         checked={voiceSettings.spokenReplyListenWhileWorking !== false}
         disabled={unavailable}

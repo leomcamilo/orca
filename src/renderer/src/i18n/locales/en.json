@@ -26060,7 +26060,7 @@
           "interruptLabel": "Interrupt by speaking",
           "interruptDescription": "While a chat listens for your turn, the microphone stays open as a reply is read, and what you say is sent when the reply ends. With this on, talking over a reply read by OpenAI, ElevenLabs or your speech server pauses it at once, and it stops if you keep talking; through speakers, a loud sound can pause it for a moment. The system voice stops once your words reach the draft.",
           "listenWhileWorkingLabel": "Listen while the agent works",
-          "listenWhileWorkingDescription": "While a chat listens for your turn, the microphone also stays open as the agent thinks and works. What you say waits in the draft and goes once it finishes, after the reply is read. Say \"stop\" alone to stop the agent.",
+          "listenWhileWorkingDescription": "While a chat listens for your turn, the microphone also stays open as the agent thinks and works. What you say waits in the draft and goes once it finishes, after the reply is read. Say \"stop\" alone to stop the agent, or \"quiet\" to quiet a reply being read.",
           "providerLabel": "Read by",
           "providerDescription": "The system voice runs on this computer. The others receive the text they read.",
           "providerSystem": "System voice",
