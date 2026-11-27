@@ -16,7 +16,7 @@ import {
 } from './spoken-reply-mode'
 import type { NativeChatSpokenReplies } from './use-native-chat-spoken-replies'
 import { useSpokenReplyBargeIn } from './use-spoken-reply-barge-in'
-import { useSpokenStopCommand } from './use-spoken-stop-command'
+import { useSpokenVoiceCommands } from './use-spoken-voice-commands'
 
 export type NativeChatHandsFreeComposer = {
   dictationUnavailable: boolean
@@ -67,12 +67,25 @@ export function useHandsFreeTurns(
       setWoken((count) => count + 1)
     }
   )
-  const queueing = useSpokenReplyMode((state) => state.queueing === sessionId)
   // "Para" said while the agent worked stopped it; what waits goes out with the person's next words.
   const stoppedByVoice = useRef(false)
-  useSpokenStopCommand(armed && queueing, () => {
-    stoppedByVoice.current = true
-    composer.onStopTurn?.()
+  // A command taken from the microphone is not the person's turn.
+  const heardCommand = useRef(false)
+  useSpokenVoiceCommands(armed, (command) => {
+    const turn = turns.current
+    if (!turn?.takesVoiceCommands(Date.now())) {
+      return false
+    }
+    if (command === 'stop' && turn.queuesForTurnEnd()) {
+      stoppedByVoice.current = true
+      composer.onStopTurn?.()
+    }
+    if (spoken.line !== null) {
+      spoken.silence()
+    }
+    heardCommand.current = true
+    setWoken((count) => count + 1)
+    return true
   })
 
   const look = useEffectEvent((): number | null => {
@@ -88,8 +101,10 @@ export function useHandsFreeTurns(
       heardOverReply: heardOverReply.current,
       listensWhileWorking,
       stoppedByVoice: stoppedByVoice.current,
+      heardCommand: heardCommand.current,
       now: Date.now()
     })
+    heardCommand.current = false
     if (turns.current?.overhears() !== true) {
       heardOverReply.current = false
     }

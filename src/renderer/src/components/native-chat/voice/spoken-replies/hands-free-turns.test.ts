@@ -12,7 +12,8 @@ const quiet: Omit<HandsFreeFacts, 'now'> = {
   interrupts: false,
   heardOverReply: false,
   listensWhileWorking: false,
-  stoppedByVoice: false
+  stoppedByVoice: false,
+  heardCommand: false
 }
 const mine: Omit<HandsFreeFacts, 'now'> = { ...quiet, dictation: 'listening', ownsDictation: true }
 const elsewhere: Omit<HandsFreeFacts, 'now'> = { ...quiet, dictation: 'listening' }

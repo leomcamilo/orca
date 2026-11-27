@@ -191,6 +191,33 @@ it('listens while the agent works, and stops it for "para" said alone, which nev
   expect(dictatedTextClaimed('para de ler isso')).toBe(false)
 })
 
+it('quiets a reply for "calar" or "para" said over it, and sends neither to the agent', () => {
+  const { events, rerender, dictationIs, wait } = listenForTurns()
+  rerender({ line: 'Rodei os testes para conferir.', agentWorking: false })
+  dictationIs('listening')
+  expect(dictatedTextClaimed('Calar.')).toBe(true)
+  expect(events).toEqual(['open microphone', 'silence'])
+  rerender({ line: null, agentWorking: false })
+  // Said over the reply's last line, it lands as the reply ends.
+  expect(dictatedTextClaimed('Para.')).toBe(true)
+  wait(30_000)
+  expect(events).toEqual(['open microphone', 'silence', 'disarmed'])
+})
+
+it('takes "calar" heard after the person talked over a reply as a command, not as their turn', () => {
+  voiceSettings({ spokenReplyInterrupt: true })
+  const { events, rerender, dictationIs, wait } = listenForTurns()
+  rerender({ line: 'Pronto.', agentWorking: false })
+  dictationIs('listening')
+  hear(0, 1000, 0.04, 0.1)
+  hear(1000, 1100, 0.3, 0.1)
+  hear(1100, 1250, 0.25, 0)
+  rerender({ line: null, agentWorking: false })
+  expect(dictatedTextClaimed('Calar.')).toBe(true)
+  wait(5400)
+  expect(events).toEqual(['open microphone', 'silence'])
+})
+
 it('holds a voice read by an API as the person talks over it, and quiets it as they go on', () => {
   voiceSettings({ spokenReplyInterrupt: true })
   const { events, rerender, dictationIs } = listenForTurns()

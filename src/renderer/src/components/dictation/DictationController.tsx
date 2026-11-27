@@ -403,7 +403,8 @@ export function DictationController() {
     onFinal: (text) => {
       dispatch({ type: 'final-text' })
       // The microphone can be open while a reply is read; the reply heard back is not the person.
-      const theirs = dictationSpokenEcho.without(text, Date.now())
+      // A spoken command is looked at first: "para" alone would match the reply's own "para".
+      const theirs = dictatedTextClaimed(text) ? '' : dictationSpokenEcho.without(text, Date.now())
       if (theirs && !dictatedTextClaimed(theirs)) {
         deliverRef.current?.(theirs)
       }

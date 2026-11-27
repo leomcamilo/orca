@@ -21,6 +21,8 @@ export type HandsFreeFacts = {
   listensWhileWorking: boolean
   /** The person stopped the agent by voice: what waits goes out with their next words. */
   stoppedByVoice: boolean
+  /** What the microphone just heard was a spoken command, taken before it landed. */
+  heardCommand: boolean
   now: number
 }
 
@@ -45,6 +47,9 @@ export const HANDS_FREE_END_OF_SPEECH_MS = 1400
 // An open microphone nobody talks into is closed: it costs battery, and money on a cloud model.
 export const HANDS_FREE_NO_SPEECH_MS = 30_000
 const OPEN_TIMEOUT_MS = 5000
+// Words said over a reply's last line land after it ends: the pause that closes them, then the
+// transcription.
+const COMMAND_AFTER_REPLY_MS = 3000
 const SENT_WITHOUT_WORK_MS = 4000
 
 type Phase =
@@ -144,6 +149,17 @@ export class HandsFreeTurns {
     return this.phase.name === 'listening' && this.phase.whileWorking
   }
 
+  /** A lone "para" or "calar" is said to the voice or the work, not to the agent: while a reply
+   *  is read or has just ended over the open microphone, and while the agent works. An overheard
+   *  turn starts as the reply ends. */
+  takesVoiceCommands(now: number): boolean {
+    const phase = this.phase
+    if (phase.name !== 'listening') {
+      return phase.name === 'overhearing'
+    }
+    return phase.whileWorking || (phase.overheard && now - phase.since < COMMAND_AFTER_REPLY_MS)
+  }
+
   /** Only the draft in the composer keeps the microphone from opening. */
   waitsForEmptyComposer(): boolean {
     return this.draftInTheWay
@@ -219,6 +235,11 @@ export class HandsFreeTurns {
       }
       if (facts.dictation !== 'listening') {
         return null
+      }
+      if (facts.heardCommand && !facts.hasDraft) {
+        // The command was not the person's turn; their words start it.
+        phase.lastSpeechAt = null
+        phase.speaking = false
       }
       if (phase.overheard && facts.hasDraft && phase.lastSpeechAt === null) {
         phase.lastSpeechAt = now
