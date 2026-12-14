@@ -10,6 +10,7 @@
     "agentSession.cancel",
     "agentSession.cancelUsageLimitContinue",
     "agentSession.close",
+    "agentSession.codexVoices",
     "agentSession.commands",
     "agentSession.continuationContext",
     "agentSession.continueInterrupted",
@@ -19,8 +20,11 @@
     "agentSession.createSupport",
     "agentSession.currentRequests",
     "agentSession.delete",
+    "agentSession.earlierOperations",
     "agentSession.ensure",
     "agentSession.find",
+    "agentSession.geminiLiveConversation",
+    "agentSession.geminiLiveInput",
     "agentSession.handoffStatus",
     "agentSession.history",
     "agentSession.hold",
@@ -53,7 +57,6 @@
     "agentSession.rewindCheckpoint",
     "agentSession.send",
     "agentSession.sendRecorded",
-    "agentSession.earlierOperations",
     "agentSession.setOption",
     "agentSession.setTargetSelection",
     "agentSession.signInEnv",
@@ -63,6 +66,7 @@
     "agentSession.subscribeAvailability",
     "agentSession.threadGoal",
     "agentSession.unsubscribe",
+    "agentSession.voiceConversation",
     "agentSessionAttachment.read",
     "agentSessionAttachment.readTextChunk",
     "agentSessionAttachment.uploadStart",
@@ -1350,18 +1354,31 @@
     "worktree.resolveCallerParent"
   ],
   "hostWindow": {
-    "refused": ["terminal.reveal"],
+    "refused": [
+      "terminal.reveal"
+    ],
     "conditional": {
-      "activatesOnlyForCaller": ["worktree.create"],
-      "callerNavigation": ["agentSession.reveal", "worktree.activate"],
-      "clientPlacement": ["browser.tabCreate"],
+      "activatesOnlyForCaller": [
+        "worktree.create"
+      ],
+      "callerNavigation": [
+        "agentSession.reveal",
+        "worktree.activate"
+      ],
+      "clientPlacement": [
+        "browser.tabCreate"
+      ],
       "ownClientPage": [
         "browser.clientPage.initializationAction",
         "browser.clipboardRead",
         "browser.clipboardWrite"
       ],
-      "unfocusedInOwnList": ["browser.tabSwitch"],
-      "namedTerminal": ["terminal.split"],
+      "unfocusedInOwnList": [
+        "browser.tabSwitch"
+      ],
+      "namedTerminal": [
+        "terminal.split"
+      ],
       "ownOrShownHostPage": [
         "browser.addWordToDictionary",
         "browser.back",
@@ -1457,13 +1474,13 @@
       ]
     },
     "none": [
+      "agent.launch",
+      "agent.launchReplay",
+      "agent.list",
       "agentActivity.clear",
       "agentActivity.mark",
       "agentActivity.marks",
       "agentActivity.setRead",
-      "agent.launch",
-      "agent.launchReplay",
-      "agent.list",
       "agentSession.accountUsage",
       "agentSession.acknowledgeAttention",
       "agentSession.agents",
@@ -1472,6 +1489,7 @@
       "agentSession.cancel",
       "agentSession.cancelUsageLimitContinue",
       "agentSession.close",
+      "agentSession.codexVoices",
       "agentSession.commands",
       "agentSession.continuationContext",
       "agentSession.continueInterrupted",
@@ -1481,8 +1499,11 @@
       "agentSession.createSupport",
       "agentSession.currentRequests",
       "agentSession.delete",
+      "agentSession.earlierOperations",
       "agentSession.ensure",
       "agentSession.find",
+      "agentSession.geminiLiveConversation",
+      "agentSession.geminiLiveInput",
       "agentSession.handoffStatus",
       "agentSession.history",
       "agentSession.hold",
@@ -1514,7 +1535,6 @@
       "agentSession.rewindCheckpoint",
       "agentSession.send",
       "agentSession.sendRecorded",
-      "agentSession.earlierOperations",
       "agentSession.setOption",
       "agentSession.setTargetSelection",
       "agentSession.signInEnv",
@@ -1525,6 +1545,7 @@
       "agentSession.subscribeStatus",
       "agentSession.threadGoal",
       "agentSession.unsubscribe",
+      "agentSession.voiceConversation",
       "agentSessionAttachment.read",
       "agentSessionAttachment.readTextChunk",
       "agentSessionAttachment.uploadAbort",
@@ -2029,8 +2050,14 @@
       "terminal.createAgentSession",
       "terminal.ensureAgentSession"
     ],
-    "hostList": ["session.tabs.closeLifecycle", "terminal.adoptOrphans", "worktree.sleep"],
-    "none": ["session.tabs.terminalShellChoices"]
+    "hostList": [
+      "session.tabs.closeLifecycle",
+      "terminal.adoptOrphans",
+      "worktree.sleep"
+    ],
+    "none": [
+      "session.tabs.terminalShellChoices"
+    ]
   },
   "viewOwnerWindow": {
     "ownFacts": [
@@ -2046,7 +2073,9 @@
       "ui.get",
       "workspacePorts.probePage"
     ],
-    "quietStreams": ["agentSession.subscribeTurnCompletions"]
+    "quietStreams": [
+      "agentSession.subscribeTurnCompletions"
+    ]
   },
   "accountWide": [
     "bots.composio.removeKey",
