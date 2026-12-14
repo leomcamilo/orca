@@ -19,18 +19,22 @@ export function useNativeVoiceCall(hostId: string): (params: unknown) => Promise
   // A new host gets its own controller; the client itself is read through the ref.
   const controller = useMemo(
     () =>
-      recomputeOn([hostId], () => new MobileCodexVoiceController({
-        readClient: (executionHost) => {
-          const current = clientRef.current
-          return current && executionHost
-            ? scopeRpcClientToExecutionHost(current, executionHost)
-            : current
-        },
-        hostStream: mobileCodexVoiceHostStream,
-        openMedia: openMobileCodexVoiceMedia,
-        microphoneFailure: mobileCodexVoiceMicrophoneFailure,
-        routeOutput: routeVoiceOutput
-      })),
+      recomputeOn(
+        [hostId],
+        () =>
+          new MobileCodexVoiceController({
+            readClient: (executionHost) => {
+              const current = clientRef.current
+              return current && executionHost
+                ? scopeRpcClientToExecutionHost(current, executionHost)
+                : current
+            },
+            hostStream: mobileCodexVoiceHostStream,
+            openMedia: openMobileCodexVoiceMedia,
+            microphoneFailure: mobileCodexVoiceMicrophoneFailure,
+            routeOutput: routeVoiceOutput
+          })
+      ),
     [hostId]
   )
   useEffect(() => () => controller.dispose(), [controller])
