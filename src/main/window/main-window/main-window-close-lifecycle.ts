@@ -19,6 +19,7 @@ import {
   setWindowCloseInFlight
 } from '../renderer-relays/native-unload-coordinator'
 import { createQuitRendererAckWatchdog, quitAttemptCoordinator } from '../quit-attempt-coordinator'
+import {
   ORCA_LEO_DISTRIBUTION,
   withOrcaLeoName
 } from '../../../shared/orca-leo/orca-leo-distribution'
