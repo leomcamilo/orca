@@ -8,10 +8,11 @@ import {
 } from '../lifecycle/updater-state'
 import { isTeamUpdatesDisabled, type TeamUpdatePolicy } from '../releases/updater-release-policy'
 import { UpdaterBuildSelection } from '../releases/updater-build-selection'
+import { isOrcaLeoVersion } from '../../../shared/orca-leo/orca-leo-distribution'
 
 export abstract class UpdaterNudge extends UpdaterBuildSelection {
   protected async checkForUpdateNudge(): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isOrcaLeoVersion(app.getVersion())) {
       return
     }
     if (this.nudgeCheckInFlight) {

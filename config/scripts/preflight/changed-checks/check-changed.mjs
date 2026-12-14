@@ -234,6 +234,8 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
   }
   const related = plan.unitTests.related.filter((file) => existsSync(path.join(root, file)))
   const colocated = plan.unitTests.colocated.filter((file) => existsSync(path.join(root, file)))
+  // Orca Leo's workflow runs its own budgeted unit tests beside this gate.
+  const unitTestsElsewhere = process.env.ORCA_GATE_UNIT_TESTS === 'elsewhere'
   // The root import graph excludes mobile, so --related still needs mobile's direct importers.
   const selection = selectDirectTests(root, related, transitive)
   const isMobile = (file) => file.startsWith('mobile/')
@@ -244,7 +246,7 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
   ].sort()
   const rootFiles = (useRelated ? colocated : explicit).filter((file) => !isMobile(file))
   const mobileFiles = explicit.filter(isMobile).map((file) => file.slice('mobile/'.length))
-  if (useRelated || rootFiles.length > 0 || mobileFiles.length > 0) {
+  if (!unitTestsElsewhere && (useRelated || rootFiles.length > 0 || mobileFiles.length > 0)) {
     const workers = `--maxWorkers=${maxWorkers ?? DEFAULT_VITEST_MAX_WORKERS}`
     const vitest = (selection) => ({
       ...step(node, [

@@ -1,4 +1,5 @@
 import type { DictationTerm } from './dictation/dictation-dictionary'
+import type { SpokenReplyProvider } from './speech-synthesis'
 export type SpeechModelType =
   | 'transducer'
   | 'paraformer'
@@ -156,6 +157,26 @@ export type VoiceSettings = {
   geminiLiveVoice?: string
   /** Host status mirror only; the Gemini Live API key never leaves the host process. */
   geminiLiveApiKeyConfigured?: boolean
+  /** Offers reading replies aloud in chats other than Codex's. Absent = off. */
+  spokenReplies?: boolean
+  /** The system voice that reads replies, by its URI. Absent, or a voice the system no longer has = one chosen by language. */
+  spokenReplyVoice?: string
+  /** Who reads spoken replies. Absent = the system voice. */
+  spokenReplyProvider?: SpokenReplyProvider
+  /** OpenAI's voice when it reads them. Absent = its recommended default. */
+  spokenReplyOpenAiVoice?: string
+  /** The ElevenLabs voice id and model when it reads them. Absent model = Flash v2.5. */
+  spokenReplyElevenLabsVoice?: string
+  spokenReplyElevenLabsModel?: string
+  /** Characters the paid speech services may read in a month; null = no limit. Absent = the
+   *  built-in default. */
+  spokenReplyMonthlyCharacterLimit?: number | null
+  /** While the chat listens for the person's turn, their words stop a reply being read instead
+   *  of going out after it. Absent = off. */
+  spokenReplyInterrupt?: boolean
+  /** While the chat listens for the person's turn, the microphone stays open as the agent works;
+   *  what they say waits for the turn's end. Absent = on. */
+  spokenReplyListenWhileWorking?: boolean
 }
 
 /** Where a dictation goes: an engine in the desktop's own process takes repoTerms, a host resolves worktreeId itself. */

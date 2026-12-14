@@ -19,6 +19,9 @@ import {
   setWindowCloseInFlight
 } from '../renderer-relays/native-unload-coordinator'
 import { createQuitRendererAckWatchdog, quitAttemptCoordinator } from '../quit-attempt-coordinator'
+  ORCA_LEO_DISTRIBUTION,
+  withOrcaLeoName
+} from '../../../shared/orca-leo/orca-leo-distribution'
 
 export function installMainWindowCloseLifecycle(args: {
   focus: MainWindowFocusLifecycle
@@ -131,10 +134,9 @@ export function installMainWindowCloseLifecycle(args: {
     if (nativeSettings && nativeSettings.getUI().trayMinimizeNoticeShown !== true) {
       try {
         new Notification({
-          title: 'Orca',
-          body: translateMain(
-            'tray.minimizeNotice.body',
-            'Orca is still running in the system tray'
+          title: ORCA_LEO_DISTRIBUTION.displayName,
+          body: withOrcaLeoName(
+            translateMain('tray.minimizeNotice.body', 'Orca is still running in the system tray')
           )
         }).show()
       } catch {

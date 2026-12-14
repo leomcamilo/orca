@@ -31,6 +31,8 @@ import type { NativeChatSteerChordPreview } from '../../../../../../shared/nativ
 import { NativeChatCodexVoiceButton } from '../../voice/NativeChatCodexVoiceButton'
 import { useAnyVoiceCallActive } from '../../voice/native-chat-voice-exclusivity'
 import { useNativeChatCodexVoiceControl } from '../../voice/use-native-chat-codex-voice'
+import { NativeChatSpokenReplyControls } from '../../voice/spoken-replies/NativeChatSpokenReplyControls'
+import { useNativeChatSpokenRepliesControl } from '../../voice/spoken-replies/use-native-chat-spoken-replies'
 
 export type NativeChatComposerActionsProps = {
   editSession?: { cancel: () => void; saveBlockedReason?: string }
@@ -121,6 +123,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     editSession && sendDisabled && saveReasonId ? editSession.saveBlockedReason : undefined
   const roomReplies = useContext(NativeChatRoomContext)?.replies
   const voice = useNativeChatCodexVoiceControl()
+  const spokenReplies = useNativeChatSpokenRepliesControl()
   const anyVoiceCallActive = useAnyVoiceCallActive()
   // Dictation and a voice call in any pane would both capture the microphone.
   const voiceHoldsMicrophone = anyVoiceCallActive || (!!voice?.call && voice.call.phase !== 'ended')
@@ -308,6 +311,28 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     { id: 'dictation', priority: 2, content: dictation },
     ...(voice && !editSession
       ? [{ id: 'voice', priority: 2, content: <NativeChatCodexVoiceButton voice={voice} /> }]
+      : []),
+    ...(spokenReplies && !editSession
+      ? [
+          {
+            id: 'spoken-replies',
+            priority: 2,
+            content: (
+              <NativeChatSpokenReplyControls
+                spoken={spokenReplies}
+                composer={{
+                  dictationUnavailable,
+                  agentWorking: isWorking,
+                  canSend: !sendBlockedReason,
+                  hasDraft,
+                  onOpenMicrophone: onDictationToggle,
+                  onSend,
+                  onStopTurn: onStop
+                }}
+              />
+            )
+          }
+        ]
       : []),
     ...(draftNotSaved
       ? [{ id: 'draft', priority: 1, content: <NativeChatComposerDraftNotSavedIcon shown /> }]

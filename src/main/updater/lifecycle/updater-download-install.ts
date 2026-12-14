@@ -20,6 +20,7 @@ import {
 import { UpdaterInstallAdmission } from './updater-install-admission'
 import { prepareThisProcessShipItStaging } from '../mac-install/shipit-leftover-recovery'
 import type { UpdateInstallTrigger } from './updater-state'
+import { isOrcaLeoVersion } from '../../../shared/orca-leo/orca-leo-distribution'
 
 export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
   private macStagingTimer: ReturnType<typeof setTimeout> | null = null
@@ -28,6 +29,10 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
     trigger: UpdateInstallTrigger,
     isCurrentTeamRestart?: () => boolean
   ): QuitAndInstallAdmission {
+    // An Orca Leo package installs nothing from the official feed, staged by the official app or not.
+    if (isOrcaLeoVersion(app.getVersion())) {
+      return { accepted: false, reason: 'unsupported-install' }
+    }
     if (this.isBuildSelectionInProgress()) {
       return { accepted: false, reason: 'busy' }
     }
@@ -187,6 +192,10 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
   }
 
   protected downloadUpdate(automatic = false): void {
+    // An Orca Leo package installs nothing from the official feed, staged by the official app or not.
+    if (isOrcaLeoVersion(app.getVersion())) {
+      return
+    }
     if (
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||

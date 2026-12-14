@@ -6,6 +6,7 @@ import type {
   AppMemory,
   UsageValues
 } from '../../../../../../shared/diagnostics/process-stats-types'
+import { withOrcaLeoName } from '../../../../../../shared/orca-leo/orca-leo-distribution'
 import type { Metric } from '../workspace-attribution/resource-usage-merge-types'
 
 export const METRIC_COLUMNS_CLS = 'flex items-center gap-2 shrink-0 tabular-nums'
@@ -171,7 +172,9 @@ export function AppSection({
           }
         >
           <span className="min-w-0 flex-1 truncate font-medium">
-            {t('auto.components.status.bar.ResourceUsageStatusSegment.288a4dd177', 'Orca')}
+            {withOrcaLeoName(
+              t('auto.components.status.bar.ResourceUsageStatusSegment.288a4dd177', 'Orca')
+            )}
           </span>
         </ResourceRowLead>
         <MetricPair cpu={app.cpu} memory={app.memory} />

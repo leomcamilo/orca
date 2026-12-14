@@ -24,7 +24,7 @@ import {
 import { useNativeChatFileLinkContext } from './links/actions/use-native-chat-file-link-context'
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useBotChatOwner } from '../bots/use-bot-chat-identity'
-import { NativeChatCodexVoiceStripSlot } from './voice/NativeChatCodexVoiceProvider'
+import { NativeChatVoiceStrips } from './voice/NativeChatVoiceStrips'
 import {
   NativeChatSlackMirrorContext,
   useNativeChatSlackMirror
@@ -329,7 +329,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
             <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
               {subagents.dock}
               <NativeChatPairedServerAskStack {...pairedAsks} />
-              <NativeChatCodexVoiceStripSlot promptKind={prompt?.body.kind} />
+              <NativeChatVoiceStrips chat={controller} promptKind={prompt?.body.kind} />
               {prompt ? null : (
                 <NativeChatStructuredComposerTabStrips
                   runtimeContext={imageRuntimeContext}

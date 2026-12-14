@@ -10,6 +10,7 @@ import { updaterErrorMessage } from './updater-coded-error'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { getLoadedUpdateStatus, loadUpdaterService } from '../updater-service-slot'
 import { ensureAutoUpdaterConfigured } from './main-window-updater'
+import { isOrcaLeoVersion } from '../../../shared/orca-leo/orca-leo-distribution'
 
 const UPDATER_IPC_CHANNELS = [
   'updater:getStatus',
@@ -72,6 +73,10 @@ export function registerUpdaterHandlers(): void {
     ): Promise<ReleaseBuildListResult> => {
       if (!RELEASE_CHANNELS.includes(channel)) {
         return { ok: false, channel, ...updaterCodedMessage('unknownReleaseChannel', { channel }) }
+      }
+      // An Orca Leo package takes no build from the official feed, so it asks for no list of them.
+      if (isOrcaLeoVersion(app.getVersion())) {
+        return { ok: true, channel, builds: [] }
       }
       try {
         return {

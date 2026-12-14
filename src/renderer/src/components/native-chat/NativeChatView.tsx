@@ -8,6 +8,7 @@ import { NativeChatPaneFileDropSurface } from './attachments/intake/NativeChatPa
 import { NativeChatTabTranscriptScope } from './native-chat-transcript-scope'
 import { NativeChatWorkersProvider } from './native-chat-workers-context'
 import { NativeChatCodexVoiceProvider } from './voice/NativeChatCodexVoiceProvider'
+import { NativeChatSpokenRepliesProvider } from './voice/spoken-replies/NativeChatSpokenRepliesProvider'
 
 export type { NativeChatViewProps } from './native-chat-view-types'
 
@@ -28,7 +29,9 @@ export default function NativeChatView(props: NativeChatViewProps): React.JSX.El
           >
             <BotChatRoom tabId={props.tabId} sessionId={props.sessionId}>
               <NativeChatCodexVoiceProvider pane={props}>
-                <NativeChatStructuredSession {...props} />
+                <NativeChatSpokenRepliesProvider pane={props}>
+                  <NativeChatStructuredSession {...props} />
+                </NativeChatSpokenRepliesProvider>
               </NativeChatCodexVoiceProvider>
             </BotChatRoom>
           </NativeChatWorkersProvider>

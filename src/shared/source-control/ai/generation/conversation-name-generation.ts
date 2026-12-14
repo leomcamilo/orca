@@ -1,6 +1,7 @@
 import { normalizeAgentSessionConversationName } from '../../../agent-session/conversation-naming/agent-session-conversation-name'
 import { cleanGeneratedCommitMessage } from './commit-message-agent-output'
 import { sliceAtCodeUnitLimit } from '../../../text/surrogate-safe-text-slice'
+import { withoutSpokenReplyRequest } from '../../../native-chat/spoken-replies/spoken-reply-request'
 import { renderSourceControlActionCommandTemplate } from '../recipes/source-control-ai-actions'
 import { CONVERSATION_NAME_PROMPT_OPENING } from '../../../text-generation/text-task-prompt-openings'
 
@@ -10,7 +11,10 @@ const MAX_FIRST_PROMPT_LENGTH = 4000
 const MAX_GENERATED_NAME_LENGTH = 48
 
 export function clampConversationNameFirstPrompt(firstPrompt: string): string {
-  return sliceAtCodeUnitLimit(firstPrompt.trim(), MAX_FIRST_PROMPT_LENGTH)
+  return sliceAtCodeUnitLimit(
+    withoutSpokenReplyRequest(firstPrompt).trim(),
+    MAX_FIRST_PROMPT_LENGTH
+  )
 }
 
 export const CONVERSATION_NAME_TASK_INSTRUCTION =

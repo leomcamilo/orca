@@ -1,3 +1,4 @@
+import { blocksWithoutSpokenReplyRequest } from '../../native-chat/spoken-replies/spoken-reply-request'
 import type { AgentJournalRenderItem } from '../journal/agent-session-journal-types'
 import {
   CODEX_BROWSER_COMPLETION_PRESENTATION,
@@ -58,10 +59,11 @@ export function itemBlocks(item: AgentJournalRenderItem): {
         return null
       }
       if (text !== undefined) {
-        return { role: body.role, blocks: [{ ...first, text }] }
+        return { role: body.role, blocks: blocksWithoutSpokenReplyRequest([{ ...first, text }]) }
       }
     }
-    return { role: body.role, ...connectorMessageShown(body) }
+    const shown = connectorMessageShown(body)
+    return { role: body.role, ...shown, blocks: blocksWithoutSpokenReplyRequest(shown.blocks) }
   }
   if (isStructuredAgentSessionToolAction(body)) {
     const call = structuredAgentSessionToolCallBlock(body, item.itemId)

@@ -11,6 +11,7 @@ import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abo
 import { dictationTermsFor } from '../../shared/speech/dictation/dictation-dictionary'
 import { dictationTextSettingsFor } from '../../shared/speech/dictation/dictation-cleanup'
 import { SPEECH_MODEL_CATALOG } from '../speech/model-catalog'
+import { registerSpeechSynthesisHandlers } from './speech-synthesis'
 import { deleteLocalSpeechModel } from '../speech/speech-model-deletion'
 import { getSpeechModelManager, getSpeechSttService } from '../speech/speech-runtime-service'
 import { getSupportedSpeechModels } from '../speech/speech-platform-support'
@@ -65,6 +66,7 @@ export function registerSpeechHandlers(
     }
   })
 
+  registerSpeechSynthesisHandlers(ipc, store)
   ipc.handle('speech:getCatalog', () => getSupportedSpeechModels(SPEECH_MODEL_CATALOG))
   ipc.handle('speech:getModelStates', () => getSpeechModelManager(store).getModelStates())
   registerSpeechCredentialHandlers(ipc)

@@ -29,6 +29,11 @@ import { imageReferencesToPromptMarkers } from '../../../../../../shared/native-
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import type { StructuredAgentSessionSendRequest } from '../../session/structured/delivery/structured-agent-session-send-slot'
+import {
+  withSpokenReplyRequest,
+  withoutSpokenReplyRequest
+} from '../../../../../../shared/native-chat/spoken-replies/spoken-reply-request'
+import { spokenReplyRequestedFor } from '../../voice/spoken-replies/spoken-reply-mode'
 
 /** The prompt a structured send carries: image chips become `[Image #N]`, numbered by their
  *  attachment order in this message. */
@@ -105,21 +110,25 @@ export async function dispatchNativeChatStructuredComposerText(
   > & { interactionModeCommand?: string } = {},
   onPending?: () => void
 ): Promise<Omit<StructuredAgentSessionCommandOutcome, 'handled'> & { revealsTranscript: boolean }> {
-  const prompt = nativeChatStructuredPrompt(draftText, attachments)
+  const written = nativeChatStructuredPrompt(draftText, attachments)
   const { interactionModeCommand, ...sendIntent } = intent
   if (!interactionModeCommand) {
     const pickedModeSkill =
-      agentSessionInteractionCommand('codex', prompt) !== null &&
-      skills.some((skill) => prompt.trimEnd().toLowerCase() === `/${skill.name}`.toLowerCase())
+      agentSessionInteractionCommand('codex', written) !== null &&
+      skills.some((skill) => written.trimEnd().toLowerCase() === `/${skill.name}`.toLowerCase())
     // A sent command releases the draft now, as a pending message does; a refusal hands it back.
     const { handled, ...command } = pickedModeSkill
       ? { handled: false, accepted: false, error: null }
-      : await transport.dispatchCommand(prompt, onPending)
+      : await transport.dispatchCommand(written, onPending)
     // Commands already reveal at keypress; messages reveal unless admitted as queued cards.
     if (handled) {
       return { ...command, revealsTranscript: false }
     }
   }
+  // A returned draft may still carry the note; it goes out once, and only while the mode is on.
+  const prompt = spokenReplyRequestedFor(transport.sessionId)
+    ? withSpokenReplyRequest(written)
+    : withoutSpokenReplyRequest(written)
   // The composer still owns its draft until admission, so refusal must precede the handoff.
   const body = structuredAgentSessionSendBody(
     prompt,

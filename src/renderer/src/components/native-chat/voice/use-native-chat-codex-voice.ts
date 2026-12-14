@@ -13,6 +13,7 @@ import {
   subscribeStructuredAgentSessionVoice
 } from '@/runtime/native-chat/requests/structured-agent-session-subscriptions'
 import { openMicrophoneCaptureStream } from '@/components/dictation/microphone-devices'
+import { holdVoiceCallPresence } from './voice-call-presence'
 import { AGENT_SESSION_VOICE_NAME_PATTERN } from '../../../../../shared/agent-session/agent-session-voice-conversation'
 import { isGeminiLiveVoiceName } from '../../../../../shared/agent-session/gemini-live-voice'
 import type { LiveVoiceEngine } from '../../../../../shared/speech/speech-types'
@@ -120,6 +121,8 @@ export function useNativeChatCodexVoice(args: {
   const callRef = useRef<NativeChatVoiceCallHandle | null>(null)
   const callOwnerRef = useRef<symbol | null>(null)
   const [call, setCall] = useState<NativeChatVoiceCallState | null>(null)
+  const inCall = call !== null && call.phase !== 'ended'
+  useEffect(() => (inCall ? holdVoiceCallPresence() : undefined), [inCall])
 
   const stop = useCallback(() => {
     callRef.current?.stop()

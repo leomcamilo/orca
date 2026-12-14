@@ -19,6 +19,7 @@ import { isNativeChatStagedUploadPath } from '../../../drafts/native-chat-draft-
 import { structuredAgentSessionDraftScopeKey } from '../../../drafts/native-chat-draft-scope'
 import { unavailableNativeChatComposerDraftImage } from '../../../drafts/native-chat-composer-draft-persistence'
 import { promptMarkersToImageReferences } from '../../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
+import { withoutSpokenReplyRequest } from '../../../../../../../shared/native-chat/spoken-replies/spoken-reply-request'
 import {
   FILE_REFERENCE_NODE,
   promptLeafString,
@@ -89,7 +90,9 @@ function seedPromptFileReferences(
 }
 
 export function structuredAgentSessionMessageText(body: AgentJournalMessageItem): string {
-  return body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+  return withoutSpokenReplyRequest(
+    body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
+  )
 }
 
 /** Append returned input without replacing later typing; return true once durable. */
