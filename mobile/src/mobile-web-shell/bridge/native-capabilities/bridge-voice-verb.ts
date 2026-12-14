@@ -77,3 +77,5 @@ export const voiceResultSchema = z.strictObject({
 })
 
 export type BridgeVoiceResult = z.infer<typeof voiceResultSchema>
+
+export const BRIDGE_VOICE_VERB_SPEC = { params: voiceParamsSchema, result: voiceResultSchema }

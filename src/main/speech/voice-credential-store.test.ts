@@ -177,5 +177,7 @@ it('refuses sealed credentials when the host cannot decrypt without rewriting th
   const sealed = readFileSync(path())
   setSecretStore({ ...secrets, isEncryptionAvailable: () => false })
   await expect(store().read()).rejects.toThrow('could not be decrypted')
-  expect(readFileSync(path())).toEqual(sealed)
+  const after = readFileSync(path())
+  expect(after.length).toBe(sealed.length)
+  expect(after.equals(sealed)).toBe(true)
 })

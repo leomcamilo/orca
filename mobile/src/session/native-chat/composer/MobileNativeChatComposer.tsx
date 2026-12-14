@@ -46,7 +46,7 @@ import { useMobileNativeChatOrcaCommands } from './commands/use-mobile-native-ch
 import type { MobileNativeChatComposerProps } from './mobile-native-chat-composer-props'
 import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEdgeTabs'
-import { MobileNativeChatVoiceControls } from '../voice/MobileNativeChatVoicePanel'
+import { MobileNativeChatComposerVoice } from '../voice/MobileNativeChatVoicePanel'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
 
@@ -124,8 +124,6 @@ export function MobileNativeChatComposer({
     onPasteImages,
     onAttachPastedText: hidden.stripping(structured?.onAttachPastedText)
   })
-  // Only a structured chat's sends reach the host's mention context, as on the desktop.
-  const mentionBots = useMobileNativeChatMentionBots(!roomMentions && structured !== null)
   const goal = useMobileNativeChatComposerGoalMode(structured, !!editSession, sendSurfaceId)
   const orca = useMobileNativeChatOrcaCommands({
     structured,
@@ -168,7 +166,8 @@ export function MobileNativeChatComposer({
     onPickInteractionMode: (mode) => sessionOptions?.controller.setOption('interactionMode', mode),
     filePaths,
     roomMentions,
-    mentionBots,
+    // Only a structured chat's sends reach the host's mention context, as on the desktop.
+    mentionBots: useMobileNativeChatMentionBots(!roomMentions && structured !== null),
     onNeedFiles,
     fileReference,
     skillDiscovery,
@@ -190,7 +189,6 @@ export function MobileNativeChatComposer({
     getComposerEditGeneration
   })
   const sending = delivery.sending
-  const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
@@ -202,7 +200,7 @@ export function MobileNativeChatComposer({
     !isAttaching &&
     !filesUploading &&
     !micLive &&
-    !sessionOptionDispatching
+    sessionOptions?.controller.pendingId == null
 
   const handleSend = async (
     intent?: MobileNativeChatSendIntent,
@@ -272,7 +270,6 @@ export function MobileNativeChatComposer({
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
   const followUp = goal.sendFollowUp(sendFollowUp)
-  const voice = editSession ? null : structured?.voice
   const headChord = goal.holdsFollowUp ? undefined : steerHead
   const composerPromptSuggestion =
     composerIdle && !disabled && !offline && !sendDisabled && !sending && !goal.chip && !stop
@@ -292,9 +289,7 @@ export function MobileNativeChatComposer({
         {orca.usageSheet}
         {goal.strip}
         <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
-        {voice ? (
-          <MobileNativeChatVoiceControls voice={voice} disabled={disabled || offline} />
-        ) : null}
+        <MobileNativeChatComposerVoice {...{ structured, editSession, disabled, offline }} />
         <Animated.View style={[styles.bar, collapse.frame]} testID="native-chat-composer">
           <View
             style={[styles.barContent, collapsed && styles.barContentPill]}

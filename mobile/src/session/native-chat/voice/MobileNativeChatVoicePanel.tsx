@@ -15,7 +15,24 @@ import { colors, radii, spacing, typography, pressedStyle } from '../../../theme
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { MobileCodexVoice } from './mobile-codex-voice-view'
+import type { MobileNativeChatComposerProps } from '../composer/mobile-native-chat-composer-props'
 import { mobileCodexVoiceOutputLabel, mobileCodexVoiceStatusLabel } from './mobile-codex-voice-copy'
+
+/** The composer's voice slot: a Codex chat's voice mode, kept out of message edits. */
+export function MobileNativeChatComposerVoice({
+  structured,
+  editSession,
+  disabled,
+  offline
+}: Pick<
+  MobileNativeChatComposerProps,
+  'structured' | 'editSession' | 'disabled' | 'offline'
+>): React.JSX.Element | null {
+  const voice = editSession ? null : structured?.voice
+  return voice ? (
+    <MobileNativeChatVoiceControls voice={voice} disabled={disabled === true || offline === true} />
+  ) : null
+}
 
 /** Voice mode above a Codex chat's composer: a start button at rest, else the call's state and controls. */
 export function MobileNativeChatVoiceControls({
