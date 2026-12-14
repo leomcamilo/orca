@@ -12,7 +12,7 @@ vi.mock('./openai-api-key-store', () => ({
 }))
 vi.mock('./openai-compatible-speech-voice-store', () => ({
   readOpenAiCompatibleSpeechVoice: () => ({
-    baseUrl: 'http://100.121.155.28:8880/v1',
+    baseUrl: 'http://100.101.102.103:8880/v1',
     model: 'kokoro',
     voice: 'pf_dora',
     apiKey: ''
@@ -86,7 +86,7 @@ describe('createSpokenReplySynthesis', () => {
   it('sends a compatible server its saved model and voice, with no key header when it has none', async () => {
     const sent = answer(() => new Response(new Uint8Array([1])))
     await synthesis().synthesize({ ...REQUEST, provider: 'openai-compatible', voice: '' })
-    expect(sent[0].url).toBe('http://100.121.155.28:8880/v1/audio/speech')
+    expect(sent[0].url).toBe('http://100.101.102.103:8880/v1/audio/speech')
     expect(sent[0].init.headers).not.toHaveProperty('Authorization')
     expect(JSON.parse(String(sent[0].init.body))).toMatchObject({
       model: 'kokoro',

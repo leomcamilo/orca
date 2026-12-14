@@ -9,15 +9,17 @@ import {
   openMobileCodexVoiceMedia
 } from '../../session/native-chat/voice/mobile-codex-voice-media'
 import { serveNativeVoiceCall } from './native-voice-call-server'
+import { recomputeOn } from '../../hooks/recompute-on'
 
 // Owned by the shell screen, not the page session: a document reloaded while the phone is locked
 // finds its call still running. Leaving the screen ends it, as leaving a chat does on the computer.
 export function useNativeVoiceCall(hostId: string): (params: unknown) => Promise<unknown> {
   const { client } = useHostClient(hostId)
   const clientRef = useRef(client)
+  // A new host gets its own controller; the client itself is read through the ref.
   const controller = useMemo(
     () =>
-      new MobileCodexVoiceController({
+      recomputeOn([hostId], () => new MobileCodexVoiceController({
         readClient: (executionHost) => {
           const current = clientRef.current
           return current && executionHost
@@ -28,7 +30,7 @@ export function useNativeVoiceCall(hostId: string): (params: unknown) => Promise
         openMedia: openMobileCodexVoiceMedia,
         microphoneFailure: mobileCodexVoiceMicrophoneFailure,
         routeOutput: routeVoiceOutput
-      }),
+      })),
     [hostId]
   )
   useEffect(() => () => controller.dispose(), [controller])

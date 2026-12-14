@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
 import {
   AudioLines,
   Ear,
@@ -11,8 +11,8 @@ import {
   X,
   type LucideIcon
 } from 'lucide-react-native'
-import { colors, radii, spacing, typography, pressedStyle } from '../../../theme/mobile-theme'
-import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
+import { radii, spacing, typography, pressedStyle } from '../../../theme/mobile-theme'
+import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { MobileCodexVoice } from './mobile-codex-voice-view'
 import type { MobileNativeChatComposerProps } from '../composer/mobile-native-chat-composer-props'
@@ -42,7 +42,8 @@ export function MobileNativeChatVoiceControls({
   voice: MobileCodexVoice
   disabled: boolean
 }): React.JSX.Element {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { view } = voice
   // At rest, one pill starts it; typing and dictation stay available below.
@@ -138,6 +139,8 @@ function PanelButton(props: {
   start?: boolean
   disabled?: boolean
 }): React.JSX.Element {
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   return (
     <Pressable
       accessibilityRole="button"
@@ -163,7 +166,7 @@ function PanelButton(props: {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   panel: {
     marginBottom: spacing.sm,
     padding: spacing.md,

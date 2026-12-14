@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isIP } from 'node:net'
 import { createVoiceCredentialStore } from './voice-credential-store'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type {
   OpenAiCompatibleSpeechVoiceProvider,
   OpenAiCompatibleSpeechVoiceProviderSummary
@@ -16,12 +17,15 @@ const store = createVoiceCredentialStore({
 
 const SPEECH_PATH = '/audio/speech'
 
-const providerSchema = z.object({
-  baseUrl: z.string().catch(''),
-  model: z.string().catch(''),
-  voice: z.string().catch(''),
-  apiKey: z.string().catch('')
-}) satisfies z.ZodType<OpenAiCompatibleSpeechVoiceProvider>
+const providerSchema = lazyZodSchema(
+  () =>
+    z.object({
+      baseUrl: z.string().catch(''),
+      model: z.string().catch(''),
+      voice: z.string().catch(''),
+      apiKey: z.string().catch('')
+    }) satisfies z.ZodType<OpenAiCompatibleSpeechVoiceProvider>
+)
 
 function privateIpv4(host: string): boolean {
   const [a, b] = host.split('.').map(Number)
@@ -48,7 +52,7 @@ export function isLocalSpeechHost(hostname: string): boolean {
   return host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')
 }
 
-/** Accepts a base like `http://100.121.155.28:8880/v1` or the full speech URL. */
+/** Accepts a base like `http://100.101.102.103:8880/v1` or the full speech URL. */
 export function openAiCompatibleSpeechUrl(baseUrl: string): string {
   let url: URL
   try {

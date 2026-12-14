@@ -6,14 +6,14 @@ describe('openAiCompatibleSpeechUrl', () => {
     expect(openAiCompatibleSpeechUrl('http://localhost:8880/v1')).toBe(
       'http://localhost:8880/v1/audio/speech'
     )
-    expect(openAiCompatibleSpeechUrl('http://100.121.155.28:8880/v1/')).toBe(
-      'http://100.121.155.28:8880/v1/audio/speech'
+    expect(openAiCompatibleSpeechUrl('http://100.101.102.103:8880/v1/')).toBe(
+      'http://100.101.102.103:8880/v1/audio/speech'
     )
     expect(openAiCompatibleSpeechUrl('http://192.168.0.20:8880/v1/audio/speech')).toBe(
       'http://192.168.0.20:8880/v1/audio/speech'
     )
-    expect(openAiCompatibleSpeechUrl('http://casa.tail88aa35.ts.net/v1')).toBe(
-      'http://casa.tail88aa35.ts.net/v1/audio/speech'
+    expect(openAiCompatibleSpeechUrl('http://casa.example.ts.net/v1')).toBe(
+      'http://casa.example.ts.net/v1/audio/speech'
     )
   })
 
