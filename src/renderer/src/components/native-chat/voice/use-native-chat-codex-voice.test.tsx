@@ -275,3 +275,181 @@ it('uses Gemini Live on any structured chat when selected in Settings, keeping C
   })
   claudeGemini.unmount()
 })
+
+it('marks Gemini Live unavailable on remote environments and refuses to start there', async () => {
+  const runtimeCall = vi.fn(async () => ({ ok: true, result: {} }))
+  const runtimeSubscribe = vi.fn(async () => ({ unsubscribe: () => {} }))
+  const getUserMedia = vi.fn(async () => fakeVoiceStream(new FakeVoiceTrack()))
+  vi.stubGlobal('navigator', {
+    mediaDevices: { getUserMedia, enumerateDevices: async () => [] }
+  })
+  vi.stubGlobal('api', {
+    runtime: {
+      call: runtimeCall,
+      subscribe: runtimeSubscribe
+    }
+  })
+
+  useAppStore.setState({
+    settings: {
+      ...getDefaultSettings('/home/fixture'),
+      voice: {
+        ...getDefaultVoiceSettings(),
+        liveVoiceEngine: 'gemini-live'
+      }
+    }
+  })
+
+  const remoteGemini = renderHook(() =>
+    useNativeChatCodexVoice({
+      sessionId: 'session-remote',
+      target: { kind: 'environment', environmentId: 'ssh-env-1' },
+      agent: 'claude',
+      visible: true
+    })
+  )
+
+  expect(remoteGemini.result.current?.availability).toBe('unavailable')
+  await act(async () => {
+    remoteGemini.result.current?.start()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(runtimeCall).not.toHaveBeenCalled()
+  expect(getUserMedia).not.toHaveBeenCalled()
+  expect(runtimeSubscribe).not.toHaveBeenCalled()
+  expect(remoteGemini.result.current?.call).toBeNull()
+  remoteGemini.unmount()
+})
+
+it('does not call getUserMedia or fallback capture if the call ends while enumerating microphones', async () => {
+  let resolveDevices: (devices: MediaDeviceInfo[]) => void = () => {}
+  const getUserMedia = vi.fn(async () => fakeVoiceStream(new FakeVoiceTrack()))
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getUserMedia,
+      enumerateDevices: () =>
+        new Promise<MediaDeviceInfo[]>((resolve) => {
+          resolveDevices = resolve
+        })
+    }
+  })
+  vi.stubGlobal('RTCPeerConnection', function RTCPeerConnection() {
+    return new FakeVoicePeer().asPeer()
+  })
+  vi.stubGlobal('Audio', function Audio() {
+    return new FakeVoiceAudio().asAudio()
+  })
+  vi.stubGlobal('api', {
+    runtime: {
+      call: async () => ({ ok: true, result: { voices: null } }),
+      subscribe: async () => ({ unsubscribe: () => {} })
+    }
+  })
+
+  useAppStore.setState({
+    settings: {
+      ...getDefaultSettings('/home/fixture'),
+      voice: {
+        ...getDefaultVoiceSettings(),
+        microphoneDeviceId: 'usb-mic-1',
+        microphoneDeviceLabel: 'USB Mic'
+      }
+    }
+  })
+
+  const { result } = renderHook(() =>
+    useNativeChatCodexVoice({
+      sessionId: 'session-1',
+      target: { kind: 'local' },
+      agent: 'codex',
+      visible: true
+    })
+  )
+
+  act(() => {
+    result.current?.start()
+  })
+  act(() => {
+    result.current?.stop()
+  })
+  await act(async () => {
+    resolveDevices([])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  expect(getUserMedia).not.toHaveBeenCalled()
+  expect(result.current?.call).toBeNull()
+})
+
+it('skips fallback getUserMedia when the call ends during an initial device-constraint failure', async () => {
+  let rejectInitialCapture: (error: Error) => void = () => {}
+  const getUserMedia = vi.fn(
+    () =>
+      new Promise<MediaStream>((_resolve, reject) => {
+        rejectInitialCapture = reject
+      })
+  )
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getUserMedia,
+      enumerateDevices: async () => [
+        {
+          deviceId: 'usb-mic-1',
+          groupId: 'g1',
+          kind: 'audioinput',
+          label: 'USB Mic',
+          toJSON: () => ({})
+        }
+      ]
+    }
+  })
+  vi.stubGlobal('RTCPeerConnection', function RTCPeerConnection() {
+    return new FakeVoicePeer().asPeer()
+  })
+  vi.stubGlobal('Audio', function Audio() {
+    return new FakeVoiceAudio().asAudio()
+  })
+  vi.stubGlobal('api', {
+    runtime: {
+      call: async () => ({ ok: true, result: { voices: null } }),
+      subscribe: async () => ({ unsubscribe: () => {} })
+    }
+  })
+
+  useAppStore.setState({
+    settings: {
+      ...getDefaultSettings('/home/fixture'),
+      voice: {
+        ...getDefaultVoiceSettings(),
+        microphoneDeviceId: 'usb-mic-1',
+        microphoneDeviceLabel: 'USB Mic'
+      }
+    }
+  })
+
+  const { result } = renderHook(() =>
+    useNativeChatCodexVoice({
+      sessionId: 'session-1',
+      target: { kind: 'local' },
+      agent: 'codex',
+      visible: true
+    })
+  )
+
+  await act(async () => {
+    result.current?.start()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+  expect(getUserMedia).toHaveBeenCalledTimes(1)
+
+  act(() => {
+    result.current?.stop()
+  })
+  await act(async () => {
+    rejectInitialCapture(new DOMException('Device disconnected', 'OverconstrainedError'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  expect(getUserMedia).toHaveBeenCalledTimes(1)
+  expect(result.current?.call).toBeNull()
+})

@@ -70,6 +70,7 @@ export function fakeCodex(routes: Record<string, Route> = {}): {
 export async function acquired(
   codex: ReturnType<typeof fakeCodex>
 ): Promise<CodexStructuredSessionAdapter> {
+  let generation = 0
   const adapter = new CodexStructuredSessionAdapter({
     resolveLaunch: async () => ({
       command: 'codex',
@@ -81,7 +82,7 @@ export async function acquired(
     openConnection: codex.openConnection,
     readProcessStartTime: async () => 1_700_000_000_000,
     now: () => 1_700_000_000_500,
-    mintAcquisitionGeneration: () => 'generation-1'
+    mintAcquisitionGeneration: () => `generation-${++generation}`
   })
   const acquiredSession = await adapter.acquire({
     identity: {

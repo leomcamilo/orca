@@ -42,7 +42,10 @@ async function flush(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve))
 }
 
-function createFakeHost(sessionId = 'session-1') {
+function createFakeHost(
+  sessionId = 'session-1',
+  options?: { queued?: boolean; holdSend?: () => Promise<void> }
+) {
   let turnItems: AgentJournalRenderItem[] = []
   let submissions: AgentJournalSubmission[] = []
   let pendingPrompt: { turnItemId: string; itemId: string; kind: 'approval' | 'question' } | null =
@@ -51,6 +54,11 @@ function createFakeHost(sessionId = 'session-1') {
   const persistedNotes: unknown[] = []
   const sendCalls: { clientMessageId: string; text: string }[] = []
   const cancelCalls: { turnId?: string }[] = []
+  const deletedQueuedMessages: string[] = []
+  const queuedCards = new Map<
+    string,
+    { messageId: string; state: 'waiting'; returnedRejection: null; returnedReason: null }
+  >()
 
   const fakeHost = {
     deps: {
@@ -104,6 +112,24 @@ function createFakeHost(sessionId = 'session-1') {
         const firstBlock = params.body.blocks[0]
         const text = firstBlock?.type === 'text' ? firstBlock.text : ''
         sendCalls.push({ clientMessageId: id, text })
+        if (options?.holdSend) {
+          await options.holdSend()
+        }
+        if (options?.queued) {
+          queuedCards.set(id, {
+            messageId: id,
+            state: 'waiting',
+            returnedRejection: null,
+            returnedReason: null
+          })
+          return {
+            ok: true,
+            value: {
+              clientMessageId: id,
+              queued: { messageId: id, position: 0, state: 'waiting' as const }
+            }
+          }
+        }
         const fingerprint = agentSessionSendBodyFingerprint(sessionId, params.body)
         submissions = [
           ...submissions,
@@ -136,6 +162,11 @@ function createFakeHost(sessionId = 'session-1') {
       cancelCalls.push({ turnId: params.turnId })
       return { ok: true, value: {} }
     }),
+    queuedMessageDelete: vi.fn(async (_caller: unknown, params: { messageId: string }) => {
+      deletedQueuedMessages.push(params.messageId)
+      queuedCards.delete(params.messageId)
+      return { ok: true, value: { deleted: true, messageId: params.messageId } }
+    }),
     subscribeTurnCompletions: (sub: { emit: (event: unknown) => void }) => {
       completionListeners.add(sub.emit)
       return () => completionListeners.delete(sub.emit)
@@ -154,7 +185,10 @@ function createFakeHost(sessionId = 'session-1') {
           : []
     }),
     journalReads: async () => ({
-      queue: async () => ({ kind: 'get' as const, card: null }),
+      queue: async (query: { kind: 'get'; messageId: string }) => ({
+        kind: 'get' as const,
+        card: queuedCards.get(query.messageId) ?? null
+      }),
       operationWindow: async () => ({
         snapshot: {
           cursor: { epoch: 'epoch-1', sequence: turnItems.length },
@@ -222,7 +256,7 @@ function createFakeHost(sessionId = 'session-1') {
     }
   }
 
-  return { host, sendCalls, cancelCalls, persistedNotes, setTurnState }
+  return { host, sendCalls, cancelCalls, deletedQueuedMessages, persistedNotes, setTurnState }
 }
 
 describe('GeminiLiveVoiceRegistry', () => {
@@ -433,6 +467,107 @@ describe('GeminiLiveVoiceRegistry', () => {
       assistantText: 'Late answer'
     })
     await flush()
+    expect(socket.sent).toHaveLength(sentBeforeCancel)
+    handle.stop()
+  })
+
+  it('withdraws a queued delegation card when cancelled before its turn starts', async () => {
+    const socket = new FakeGeminiSocket()
+    const { host, sendCalls, cancelCalls, deletedQueuedMessages } = createFakeHost('session-1', {
+      queued: true
+    })
+    const registry = new GeminiLiveVoiceRegistry({
+      readApiKey: async () => 'test-key',
+      createSocket: () => socket
+    })
+    const events: AgentSessionGeminiLiveEvent[] = []
+    const handle = registry.start({
+      host,
+      sessionId: 'session-1',
+      callId: 'call-1',
+      emit: (event) => events.push(event)
+    })
+    await flush()
+    socket.open()
+    socket.receive({ setupComplete: {} })
+    await flush()
+
+    socket.receive({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'del-queued',
+            name: DELEGATE_TO_CHAT_AGENT_TOOL_NAME,
+            args: { instruction: 'Run lint later' }
+          }
+        ]
+      }
+    })
+    await flush()
+    expect(sendCalls).toHaveLength(1)
+
+    socket.receive({ toolCallCancellation: { ids: ['del-queued'] } })
+    await flush()
+    expect(cancelCalls).toEqual([])
+    expect(deletedQueuedMessages).toEqual([sendCalls[0].clientMessageId])
+    expect(events).toContainEqual({ type: 'delegation', callId: 'del-queued', status: 'cancelled' })
+    handle.stop()
+  })
+
+  it('withdraws the admitted queued card when cancelled while admission is still in flight', async () => {
+    const socket = new FakeGeminiSocket()
+    let releaseSend: () => void = () => {}
+    const { host, sendCalls, cancelCalls, deletedQueuedMessages } = createFakeHost('session-1', {
+      queued: true,
+      holdSend: () =>
+        new Promise<void>((resolve) => {
+          releaseSend = resolve
+        })
+    })
+    const registry = new GeminiLiveVoiceRegistry({
+      readApiKey: async () => 'test-key',
+      createSocket: () => socket
+    })
+    const events: AgentSessionGeminiLiveEvent[] = []
+    const handle = registry.start({
+      host,
+      sessionId: 'session-1',
+      callId: 'call-1',
+      emit: (event) => events.push(event)
+    })
+    await flush()
+    socket.open()
+    socket.receive({ setupComplete: {} })
+    await flush()
+
+    socket.receive({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'del-inflight',
+            name: DELEGATE_TO_CHAT_AGENT_TOOL_NAME,
+            args: { instruction: 'Queue during busy turn' }
+          }
+        ]
+      }
+    })
+    await flush()
+    expect(sendCalls).toHaveLength(1)
+
+    const sentBeforeCancel = socket.sent.length
+    socket.receive({ toolCallCancellation: { ids: ['del-inflight'] } })
+    await flush()
+    expect(deletedQueuedMessages).toEqual([])
+
+    releaseSend()
+    await flush()
+    expect(cancelCalls).toEqual([])
+    expect(deletedQueuedMessages).toEqual([sendCalls[0].clientMessageId])
+    expect(events).toContainEqual({
+      type: 'delegation',
+      callId: 'del-inflight',
+      status: 'cancelled'
+    })
     expect(socket.sent).toHaveLength(sentBeforeCancel)
     handle.stop()
   })

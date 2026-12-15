@@ -2,10 +2,7 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import {
-  AGENT_SESSION_CODEX_VOICE_RUNTIME_CAPABILITY,
-  AGENT_SESSION_GEMINI_LIVE_VOICE_RUNTIME_CAPABILITY
-} from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { AGENT_SESSION_CODEX_VOICE_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { runtimeEnvironmentSupportsCapabilities } from '@/runtime/rpc/compatibility/runtime-capability-proof'
 import {
   sendStructuredAgentSessionGeminiLiveInput,
@@ -57,11 +54,10 @@ function useVoiceRelayAvailability(
   environmentId: string | null,
   engine: LiveVoiceEngine
 ): NativeChatCodexVoice['availability'] {
-  const capability =
-    engine === 'gemini-live'
-      ? AGENT_SESSION_GEMINI_LIVE_VOICE_RUNTIME_CAPABILITY
-      : AGENT_SESSION_CODEX_VOICE_RUNTIME_CAPABILITY
-  const probeKey = `${environmentId ?? 'local'}:${capability}`
+  // Gemini Live reads its OS-keychain-protected API key from the local desktop host only.
+  const remoteCodexTarget = engine === 'codex' ? environmentId : null
+  const capability = AGENT_SESSION_CODEX_VOICE_RUNTIME_CAPABILITY
+  const probeKey = `${remoteCodexTarget ?? 'local'}:${capability}`
   const [remote, setRemote] = useState<{
     key: string
     supported: boolean
@@ -69,11 +65,11 @@ function useVoiceRelayAvailability(
   } | null>(null)
   const [probe, setProbe] = useState(0)
   useEffect(() => {
-    if (environmentId === null) {
+    if (remoteCodexTarget === null) {
       return
     }
     let current = true
-    void runtimeEnvironmentSupportsCapabilities(environmentId, [capability]).then(
+    void runtimeEnvironmentSupportsCapabilities(remoteCodexTarget, [capability]).then(
       ([supported]) => {
         if (current) {
           setRemote({ key: probeKey, supported: supported === true, unreachable: false })
@@ -88,8 +84,9 @@ function useVoiceRelayAvailability(
     return () => {
       current = false
     }
-  }, [environmentId, capability, probeKey, probe])
-  const unreachable = remote?.key === probeKey && remote.unreachable
+  }, [remoteCodexTarget, capability, probeKey, probe])
+  const unreachable =
+    remoteCodexTarget !== null && remote?.key === probeKey && remote.unreachable
   useEffect(() => {
     if (!unreachable) {
       return
@@ -99,6 +96,9 @@ function useVoiceRelayAvailability(
   }, [unreachable, probe])
   if (environmentId === null) {
     return 'available'
+  }
+  if (engine === 'gemini-live') {
+    return 'unavailable'
   }
   return remote?.key !== probeKey ? 'checking' : remote.supported ? 'available' : 'unavailable'
 }
@@ -141,22 +141,40 @@ export function useNativeChatCodexVoice(args: {
     }
     const voice = useAppStore.getState().settings?.voice
     const activeEngine: LiveVoiceEngine = voice?.liveVoiceEngine ?? 'codex'
+    if (activeEngine === 'gemini-live' && environmentId !== null) {
+      return
+    }
     const callTarget: RuntimeClientTarget =
       environmentId === null ? { kind: 'local' } : { kind: 'environment', environmentId }
     const owner = Symbol('native-chat-voice-call')
-    const openMicrophone = async (): Promise<MediaStream> =>
-      (
+    let next: NativeChatVoiceCallHandle | null = null
+    let cancelled = false
+    const isCancelled = (): boolean =>
+      cancelled || (next !== null && (callRef.current !== next || next.current.phase === 'ended'))
+    const abortedCapture = (): DOMException => new DOMException('Voice call ended', 'AbortError')
+    const openMicrophone = async (): Promise<MediaStream> => {
+      if (isCancelled()) {
+        throw abortedCapture()
+      }
+      return (
         await openMicrophoneCaptureStream({
           preferredDeviceId: voice?.microphoneDeviceId ?? null,
           preferredDeviceLabel: voice?.microphoneDeviceLabel ?? null,
-          getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
-          enumerateDevices: () => navigator.mediaDevices.enumerateDevices()
+          getUserMedia: (constraints) =>
+            isCancelled()
+              ? Promise.reject(abortedCapture())
+              : navigator.mediaDevices.getUserMedia(constraints),
+          enumerateDevices: () =>
+            isCancelled()
+              ? Promise.reject(abortedCapture())
+              : navigator.mediaDevices.enumerateDevices()
         })
       ).stream
+    }
 
-    let next: NativeChatVoiceCallHandle
     const onStateChange = (state: NativeChatVoiceCallState): void => {
       if (state.phase === 'ended') {
+        cancelled = true
         releaseActiveVoiceCall(owner)
         if (callOwnerRef.current === owner) {
           callOwnerRef.current = null
@@ -228,11 +246,12 @@ export function useNativeChatCodexVoice(args: {
       )
     }
 
-    claimActiveVoiceCall(owner, () => next.stop())
+    const handle = next
+    claimActiveVoiceCall(owner, () => handle.stop())
     callOwnerRef.current = owner
-    callRef.current = next
-    setCall(next.current)
-    void next.start()
+    callRef.current = handle
+    setCall(handle.current)
+    void handle.start()
   }, [sessionId, environmentId])
 
   // Settings lists voices from the Codex chat shown last, and asks again when it opens.

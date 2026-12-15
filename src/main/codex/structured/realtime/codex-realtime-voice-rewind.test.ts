@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { AgentSessionVoiceEvent } from '../../../../shared/agent-session/agent-session-voice-conversation'
+import { codexProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { THREAD_ID, acquired, fakeCodex } from './codex-realtime-voice-rewind.test-fixture'
 
 async function settle(): Promise<void> {
@@ -56,7 +57,7 @@ async function heardCall(
   notify('thread/realtime/item/completed', {
     item: { type: 'transcriptSegment', id: 's1', role: 'user', text: 'Drop the cache entirely' }
   })
-  return { adapter, connection, notify, call, starts, live }
+  return { adapter, codex, connection, notify, call, starts, live }
 }
 
 it('refuses a voice call until the rewind settles, then starts without the undone speech', async () => {
@@ -101,4 +102,86 @@ it('keeps the call and what it heard when Codex refuses to prepare the rewind', 
     ...KEPT,
     { role: 'user', text: 'Drop the cache entirely' }
   ])
+})
+
+it('keeps voice refused after an indeterminate revert timeout until definitive recovery succeeds', async () => {
+  let rejectRevert: (error: Error) => void = () => {}
+  const { adapter, notify, call, starts } = await heardCall(
+    new Promise((_resolve, reject) => {
+      rejectRevert = reject
+    })
+  )
+
+  const rewound = adapter.rewind({ sessionId: 'session-1', fence: 7, beforeTurnId: 'undone' })
+  await settle()
+  notify('thread/realtime/closed', { reason: 'requested' })
+
+  rejectRevert(new Error('codex request timed out'))
+  await expect(rewound).rejects.toThrow('codex request timed out')
+
+  // Without a definitive recovery outcome, voice remains refused on the live child.
+  const whileUncertain = call()
+  await settle()
+  expect(whileUncertain.events).toEqual([{ type: 'refused', reason: 'busy' }])
+  expect(starts()).toHaveLength(1)
+
+  await expect(
+    adapter.recoverRewind({
+      sessionId: 'session-1',
+      fence: 7,
+      beforeTurnId: 'undone',
+      keptTurnId: 'kept'
+    })
+  ).resolves.toEqual({ ok: true })
+
+  const afterRecovery = call()
+  await settle()
+  expect(afterRecovery.events).toEqual([])
+  expect(starts()).toHaveLength(2)
+  expect(starts().at(-1)?.params?.initialItems).toEqual(KEPT)
+})
+
+it('releases the indeterminate rewind voice hold when the child exits and a fresh child opens', async () => {
+  let rejectRevert: (error: Error) => void = () => {}
+  const { adapter, codex, connection, notify, call, starts } = await heardCall(
+    new Promise((_resolve, reject) => {
+      rejectRevert = reject
+    })
+  )
+
+  const rewound = adapter.rewind({ sessionId: 'session-1', fence: 7, beforeTurnId: 'undone' })
+  await settle()
+  notify('thread/realtime/closed', { reason: 'requested' })
+
+  rejectRevert(new Error('codex request timed out'))
+  await expect(rewound).rejects.toThrow('codex request timed out')
+
+  expect(call().events).toEqual([{ type: 'refused', reason: 'busy' }])
+  expect(starts()).toHaveLength(1)
+
+  await connection?.close()
+  const reopened = await adapter.acquire({
+    identity: {
+      sessionId: 'session-1',
+      workspaceId: 'ws-1',
+      hostId: 'host-1',
+      agent: 'codex',
+      providerHandle: codexProviderHandle(THREAD_ID)
+    },
+    fence: 8,
+    spawnToken: 'spawn-10'
+  })
+  await adapter.open({
+    sessionId: 'session-1',
+    fence: 8,
+    acquisitionGeneration: reopened.acquisitionGeneration,
+    signal: new AbortController().signal
+  })
+
+  const afterRestart = call()
+  await settle()
+  expect(afterRestart.events).toEqual([])
+  expect(
+    codex.connections.at(-1)?.calls.filter((request) => request.method === 'thread/realtime/start')
+  ).toHaveLength(1)
 })

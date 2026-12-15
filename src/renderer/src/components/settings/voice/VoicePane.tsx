@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { getDefaultVoiceSettings } from '../../../../../shared/orca-profiles/constants'
 import type { SpeechModelManifest, VoiceSettings } from '../../../../../shared/speech/speech-types'
+import { useMergedVoiceSettingsUpdate } from './voice-settings-merge'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { OpenAiTranscriptionKeyDialog } from './OpenAiTranscriptionKeyDialog'
@@ -75,29 +76,12 @@ export function VoicePane({
   const [pendingCloudModelId, setPendingCloudModelId] = useState<string | null>(null)
   const [compatibleDialogOpen, setCompatibleDialogOpen] = useState(false)
   const mountedRef = useRef(true)
-  // Merge async whole-object writes into committed current settings; render snapshots could undo toggles changed during IPC and disable the microphone picker.
-  const voiceSettingsRef = useRef(voiceSettings)
-  useEffect(() => {
-    voiceSettingsRef.current = voiceSettings
-  }, [voiceSettings])
-
   const handlePaneRef = useCallback((node: HTMLDivElement | null): void => {
     mountedRef.current = node !== null
   }, [])
 
-  const updateVoiceSettings = useCallback(
-    (updates: Partial<VoiceSettings>): void => {
-      const voice = { ...voiceSettingsRef.current, ...updates }
-      // An optional choice reset to its default is removed, not stored as undefined.
-      for (const [key, value] of Object.entries(updates)) {
-        if (value === undefined) {
-          Reflect.deleteProperty(voice, key)
-        }
-      }
-      updateSettings({ voice })
-    },
-    [updateSettings]
-  )
+  // Preserve pending local voice writes across async status replies and stale prop commits.
+  const updateVoiceSettings = useMergedVoiceSettingsUpdate(voiceSettings, updateSettings)
 
   // A Codex chat that was resting when last shown may be running by now.
   useEffect(() => {

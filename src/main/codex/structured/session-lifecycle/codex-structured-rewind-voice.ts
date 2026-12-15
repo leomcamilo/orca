@@ -25,16 +25,28 @@ export function codexRewindsForgettingVoice(
   startVoice: Adapter['startVoiceConversation']
 } {
   const rewinding = new Map<string, number>()
+  // Indeterminate revert/recovery failures keep voice refused until a definitive recovery or child exit.
+  const uncertain = new Map<string, CodexSession>()
   const forget = ({ sessionId, threadId }: { sessionId: string; threadId?: string }) =>
     voice.forget(sessionId, threadId ?? sessions.get(sessionId)?.threadId)
-  const holding = async <T>(
+  const holding = async <T extends { ok: true } | { ok: false; reason: string }>(
     input: { sessionId: string; threadId?: string },
     run: () => Promise<T>
   ): Promise<T> => {
     rewinding.set(input.sessionId, (rewinding.get(input.sessionId) ?? 0) + 1)
     try {
       forget(input)
-      return await run()
+      const outcome = await run()
+      if (outcome.ok || outcome.reason !== 'busy') {
+        uncertain.delete(input.sessionId)
+      }
+      return outcome
+    } catch (error) {
+      const session = sessions.get(input.sessionId)
+      if (session && !session.ended && !session.connection.closed) {
+        uncertain.set(input.sessionId, session)
+      }
+      throw error
     } finally {
       const left = (rewinding.get(input.sessionId) ?? 1) - 1
       if (left > 0) {
@@ -68,11 +80,16 @@ export function codexRewindsForgettingVoice(
     recover: (input) =>
       holding(input, () => recoverCodexRewindAtStart(sessions, input, timeoutMs())),
     startVoice: (input) => {
-      if (rewinding.has(input.sessionId)) {
+      const live = sessions.get(input.sessionId)
+      const held = uncertain.get(input.sessionId)
+      if (held && (held.ended || held.connection.closed || live !== held)) {
+        uncertain.delete(input.sessionId)
+      }
+      if (rewinding.has(input.sessionId) || uncertain.has(input.sessionId)) {
         input.emit({ type: 'refused', reason: 'busy' })
         return { stop: () => {} }
       }
-      return voice.start(sessions.get(input.sessionId), input)
+      return voice.start(live, input)
     }
   }
 }

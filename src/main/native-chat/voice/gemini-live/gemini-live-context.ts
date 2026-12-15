@@ -84,6 +84,7 @@ export type GeminiLiveDelegationHost = StructuredSendObservationHost &
     | 'send'
     | 'waitForSendSettlement'
     | 'cancel'
+    | 'queuedMessageDelete'
     | 'subscribeTurnCompletions'
     | 'observeConversationPublications'
   > & {

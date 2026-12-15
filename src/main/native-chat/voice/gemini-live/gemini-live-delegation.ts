@@ -3,10 +3,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import {
-  createStructuredAgentSessionOperationId,
-  structuredAgentSessionPayloadFingerprint
-} from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import { createStructuredAgentSessionOperationId } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { AgentSessionGeminiLiveDelegationStatus } from '../../../../shared/agent-session/gemini-live-voice'
 import { sendAgentTurn } from '../../../runtime/orchestration/turn-delivery/send-agent-turn'
@@ -14,6 +11,10 @@ import {
   observeStructuredSend,
   structuredSendEvidenceChanged
 } from '../../agent-session-wire/delivery/structured-agent-session-send-observation'
+import {
+  cancelDelegatedRunningTurn,
+  withdrawDelegatedQueuedMessage
+} from './gemini-live-delegation-cancel'
 import {
   inspectDelegatedTurn,
   type GeminiLiveDelegationOutcome
@@ -31,6 +32,7 @@ type ActiveDelegation = {
   toolCallId: string
   controller: AbortController
   cancelled: boolean
+  admittedMessageId: string | null
   runningTurnId: string | null
   lastBlocked: 'permission' | 'question' | null
 }
@@ -76,6 +78,7 @@ export class GeminiLiveDelegationManager {
       toolCallId,
       controller: new AbortController(),
       cancelled: false,
+      admittedMessageId: null,
       runningTurnId: null,
       lastBlocked: null
     }
@@ -104,13 +107,23 @@ export class GeminiLiveDelegationManager {
           personsMessage: true
         }
       })
-      if (this.disposed || entry.cancelled) {
-        return null
-      }
       if (outcome.kind === 'refused') {
+        if (this.disposed || entry.cancelled) {
+          return null
+        }
         const summary = 'The chat agent refused the delegated request.'
         this.onStatus(toolCallId, 'failed', summary)
         return { status: 'refused', summary }
+      }
+      const admittedMessageId =
+        outcome.kind === 'queued' ? outcome.queued.messageId : outcome.clientMessageId
+      entry.admittedMessageId = admittedMessageId
+      if (entry.cancelled) {
+        withdrawDelegatedQueuedMessage(this.host, this.sessionId, this.callerKey(), admittedMessageId)
+        return null
+      }
+      if (this.disposed) {
+        return null
       }
       const result = await this.waitForExactTurn(entry, outcome.clientMessageId, fingerprint)
       if (this.disposed || entry.cancelled || !result) {
@@ -144,7 +157,16 @@ export class GeminiLiveDelegationManager {
     entry.cancelled = true
     entry.controller.abort()
     this.onStatus(toolCallId, 'cancelled')
-    this.cancelRunningTurn(entry.runningTurnId)
+    if (entry.runningTurnId) {
+      cancelDelegatedRunningTurn(this.host, this.sessionId, this.callerKey(), entry.runningTurnId)
+    } else if (entry.admittedMessageId) {
+      withdrawDelegatedQueuedMessage(
+        this.host,
+        this.sessionId,
+        this.callerKey(),
+        entry.admittedMessageId
+      )
+    }
   }
 
   cancelAllActive(): void {
@@ -163,34 +185,6 @@ export class GeminiLiveDelegationManager {
       entry.controller.abort()
     }
     this.active.clear()
-  }
-
-  private cancelRunningTurn(turnId: string | null): void {
-    if (!turnId) {
-      return
-    }
-    const record = this.host.deps.store.getConversation(this.sessionId)
-    if (!record) {
-      return
-    }
-    void this.host
-      .cancel(
-        { callerKey: this.callerKey() },
-        {
-          envelope: {
-            sessionId: this.sessionId,
-            clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
-            payloadFingerprint: structuredAgentSessionPayloadFingerprint({
-              method: 'agentSession.cancel',
-              sessionId: this.sessionId,
-              fields: { turnId }
-            }),
-            expectedRuntimeFence: record.currentFence
-          },
-          turnId
-        }
-      )
-      .catch(() => undefined)
   }
 
   private async waitForExactTurn(
