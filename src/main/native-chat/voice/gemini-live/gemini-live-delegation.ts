@@ -119,7 +119,12 @@ export class GeminiLiveDelegationManager {
         outcome.kind === 'queued' ? outcome.queued.messageId : outcome.clientMessageId
       entry.admittedMessageId = admittedMessageId
       if (entry.cancelled) {
-        withdrawDelegatedQueuedMessage(this.host, this.sessionId, this.callerKey(), admittedMessageId)
+        withdrawDelegatedQueuedMessage(
+          this.host,
+          this.sessionId,
+          this.callerKey(),
+          admittedMessageId
+        )
         return null
       }
       if (this.disposed) {
