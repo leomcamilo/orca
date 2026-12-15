@@ -87,4 +87,15 @@ describe('VoiceSettingsPendingMerger', () => {
     expect(afterConcurrent.geminiLiveApiKeyConfigured).toBe(true)
     expect(afterConcurrent.codexVoice).toBe('ember')
   })
+
+  it('settles a pending list edit once the committed settings carry an equal clone', () => {
+    const merger = new VoiceSettingsPendingMerger(getDefaultVoiceSettings())
+    const terms = [{ term: 'Orca' }]
+    merger.applyUpdate({ dictationTerms: terms })
+    merger.syncCommitted({ ...getDefaultVoiceSettings(), dictationTerms: structuredClone(terms) })
+
+    const external = [{ term: 'Gemini' }]
+    const synced = merger.syncCommitted({ ...getDefaultVoiceSettings(), dictationTerms: external })
+    expect(synced.dictationTerms).toEqual(external)
+  })
 })

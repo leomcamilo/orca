@@ -16,6 +16,20 @@ export function applyVoiceSettingsPatch(
   return next
 }
 
+// Committed settings come back cloned over IPC, so lists such as dictationTerms compare by value.
+function sameVoiceSettingValue(committed: unknown, expected: unknown): boolean {
+  if (Object.is(committed, expected)) {
+    return true
+  }
+  return (
+    typeof committed === 'object' &&
+    typeof expected === 'object' &&
+    committed !== null &&
+    expected !== null &&
+    JSON.stringify(committed) === JSON.stringify(expected)
+  )
+}
+
 /**
  * Tracks unacknowledged local voice writes so concurrent async updates (e.g. API key status
  * probes) or stale prop commits cannot revert a setting that was just changed or cleared.
@@ -32,7 +46,7 @@ export class VoiceSettingsPendingMerger {
   syncCommitted(committed: VoiceSettings): VoiceSettings {
     const committedEntries = new Map<string, unknown>(Object.entries(committed))
     for (const [key, expected] of Object.entries(this.pending)) {
-      if (Object.is(committedEntries.get(key), expected)) {
+      if (sameVoiceSettingValue(committedEntries.get(key), expected)) {
         Reflect.deleteProperty(this.pending, key)
       }
     }

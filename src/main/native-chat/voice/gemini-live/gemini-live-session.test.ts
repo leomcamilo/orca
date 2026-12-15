@@ -44,7 +44,7 @@ async function flush(): Promise<void> {
 
 function createFakeHost(
   sessionId = 'session-1',
-  options?: { queued?: boolean; holdSend?: () => Promise<void> }
+  options?: { queued?: boolean; holdSend?: () => Promise<void>; handoffOnDelete?: boolean }
 ) {
   let turnItems: AgentJournalRenderItem[] = []
   let submissions: AgentJournalSubmission[] = []
@@ -59,6 +59,32 @@ function createFakeHost(
     string,
     { messageId: string; state: 'waiting'; returnedRejection: null; returnedReason: null }
   >()
+  const queuedBodies = new Map<string, AgentJournalMessageItem>()
+  const admitDirect = (id: string, body: AgentJournalMessageItem): void => {
+    submissions = [
+      ...submissions,
+      {
+        clientMessageId: id,
+        fence: 3,
+        dispatchState: 'accepted',
+        payloadFingerprint: agentSessionSendBodyFingerprint(sessionId, body),
+        providerItemId: null,
+        reason: null,
+        submittedAt: 1,
+        resolvedAt: 1
+      }
+    ]
+    turnItems = [
+      ...turnItems,
+      {
+        itemId: agentJournalSubmissionKey(id),
+        revision: 1,
+        sequence: turnItems.length + 1,
+        observedAt: turnItems.length + 1,
+        body
+      }
+    ]
+  }
 
   const fakeHost = {
     deps: {
@@ -122,6 +148,7 @@ function createFakeHost(
             returnedRejection: null,
             returnedReason: null
           })
+          queuedBodies.set(id, params.body)
           return {
             ok: true,
             value: {
@@ -130,30 +157,7 @@ function createFakeHost(
             }
           }
         }
-        const fingerprint = agentSessionSendBodyFingerprint(sessionId, params.body)
-        submissions = [
-          ...submissions,
-          {
-            clientMessageId: id,
-            fence: 3,
-            dispatchState: 'accepted',
-            payloadFingerprint: fingerprint,
-            providerItemId: null,
-            reason: null,
-            submittedAt: 1,
-            resolvedAt: 1
-          }
-        ]
-        turnItems = [
-          ...turnItems,
-          {
-            itemId: agentJournalSubmissionKey(id),
-            revision: 1,
-            sequence: turnItems.length + 1,
-            observedAt: turnItems.length + 1,
-            body: params.body
-          }
-        ]
+        admitDirect(id, params.body)
         return { ok: true, value: { clientMessageId: id, commandFingerprint: 'fp-cmd' } }
       }
     ),
@@ -163,8 +167,17 @@ function createFakeHost(
       return { ok: true, value: {} }
     }),
     queuedMessageDelete: vi.fn(async (_caller: unknown, params: { messageId: string }) => {
-      deletedQueuedMessages.push(params.messageId)
       queuedCards.delete(params.messageId)
+      const body = queuedBodies.get(params.messageId)
+      if (options?.handoffOnDelete && body) {
+        // The card was handed off to a turn before the delete landed.
+        admitDirect(params.messageId, body)
+        return {
+          ok: true,
+          value: { deleted: false, messageId: params.messageId, disposition: 'dispatched' }
+        }
+      }
+      deletedQueuedMessages.push(params.messageId)
       return { ok: true, value: { deleted: true, messageId: params.messageId } }
     }),
     subscribeTurnCompletions: (sub: { emit: (event: unknown) => void }) => {
@@ -570,5 +583,64 @@ describe('GeminiLiveVoiceRegistry', () => {
     })
     expect(socket.sent).toHaveLength(sentBeforeCancel)
     handle.stop()
+  })
+
+  async function cancelBeforeTurnStarts(options: { queued?: boolean; handoffOnDelete?: boolean }) {
+    const socket = new FakeGeminiSocket()
+    const fake = createFakeHost('session-1', options)
+    const registry = new GeminiLiveVoiceRegistry({
+      readApiKey: async () => 'test-key',
+      createSocket: () => socket
+    })
+    const events: AgentSessionGeminiLiveEvent[] = []
+    const handle = registry.start({
+      host: fake.host,
+      sessionId: 'session-1',
+      callId: 'call-1',
+      emit: (event) => events.push(event)
+    })
+    await flush()
+    socket.open()
+    socket.receive({ setupComplete: {} })
+    await flush()
+    socket.receive({
+      toolCall: {
+        functionCalls: [
+          { id: 'del-early', name: DELEGATE_TO_CHAT_AGENT_TOOL_NAME, args: { instruction: 'Go' } }
+        ]
+      }
+    })
+    await flush()
+    const sentBeforeCancel = socket.sent.length
+    socket.receive({ toolCallCancellation: { ids: ['del-early'] } })
+    await flush()
+    expect(fake.cancelCalls).toEqual([])
+    // The admitted request starts anyway; the still-watching delegation cancels that turn.
+    fake.setTurnState({
+      turnItemId: 'turn-early',
+      turnId: 'turn-early-id',
+      userMessageId: fake.sendCalls[0].clientMessageId,
+      state: 'running'
+    })
+    await flush()
+    await flush()
+    expect(fake.cancelCalls).toEqual([{ turnId: 'turn-early-id' }])
+    expect(events).toContainEqual({ type: 'delegation', callId: 'del-early', status: 'cancelled' })
+    expect(socket.sent).toHaveLength(sentBeforeCancel)
+    handle.stop()
+    return fake
+  }
+
+  it('cancels a directly sent delegation turn once it starts after an early cancellation', async () => {
+    const { deletedQueuedMessages } = await cancelBeforeTurnStarts({})
+    expect(deletedQueuedMessages).toEqual([])
+  })
+
+  it('cancels the turn of a queued card that was handed off before its withdrawal landed', async () => {
+    const { deletedQueuedMessages } = await cancelBeforeTurnStarts({
+      queued: true,
+      handoffOnDelete: true
+    })
+    expect(deletedQueuedMessages).toEqual([])
   })
 })

@@ -29,6 +29,12 @@ export function codexRewindsForgettingVoice(
   const uncertain = new Map<string, CodexSession>()
   const forget = ({ sessionId, threadId }: { sessionId: string; threadId?: string }) =>
     voice.forget(sessionId, threadId ?? sessions.get(sessionId)?.threadId)
+  const holdUncertain = (sessionId: string) => {
+    const session = sessions.get(sessionId)
+    if (session && !session.ended && !session.connection.closed) {
+      uncertain.set(sessionId, session)
+    }
+  }
   const holding = async <T extends { ok: true } | { ok: false; reason: string }>(
     input: { sessionId: string; threadId?: string },
     run: () => Promise<T>
@@ -37,15 +43,16 @@ export function codexRewindsForgettingVoice(
     try {
       forget(input)
       const outcome = await run()
-      if (outcome.ok || outcome.reason !== 'busy') {
+      // Only an applied revert or recovery's "unapplied" settles the thread; preflight refusals
+      // say nothing about an earlier revert that is still unknown.
+      if (outcome.ok || outcome.reason === 'provider-refused') {
         uncertain.delete(input.sessionId)
+      } else if (outcome.reason === 'outcome-unknown') {
+        holdUncertain(input.sessionId)
       }
       return outcome
     } catch (error) {
-      const session = sessions.get(input.sessionId)
-      if (session && !session.ended && !session.connection.closed) {
-        uncertain.set(input.sessionId, session)
-      }
+      holdUncertain(input.sessionId)
       throw error
     } finally {
       const left = (rewinding.get(input.sessionId) ?? 1) - 1

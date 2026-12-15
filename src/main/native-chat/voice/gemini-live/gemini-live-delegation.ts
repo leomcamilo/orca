@@ -11,10 +11,7 @@ import {
   observeStructuredSend,
   structuredSendEvidenceChanged
 } from '../../agent-session-wire/delivery/structured-agent-session-send-observation'
-import {
-  cancelDelegatedRunningTurn,
-  withdrawDelegatedQueuedMessage
-} from './gemini-live-delegation-cancel'
+import { stopCancelledDelegation } from './gemini-live-delegation-cancel'
 import {
   inspectDelegatedTurn,
   type GeminiLiveDelegationOutcome
@@ -32,7 +29,7 @@ type ActiveDelegation = {
   toolCallId: string
   controller: AbortController
   cancelled: boolean
-  admittedMessageId: string | null
+  admitted: { messageId: string; queued: boolean } | null
   runningTurnId: string | null
   lastBlocked: 'permission' | 'question' | null
 }
@@ -78,7 +75,7 @@ export class GeminiLiveDelegationManager {
       toolCallId,
       controller: new AbortController(),
       cancelled: false,
-      admittedMessageId: null,
+      admitted: null,
       runningTurnId: null,
       lastBlocked: null
     }
@@ -115,19 +112,14 @@ export class GeminiLiveDelegationManager {
         this.onStatus(toolCallId, 'failed', summary)
         return { status: 'refused', summary }
       }
-      const admittedMessageId =
-        outcome.kind === 'queued' ? outcome.queued.messageId : outcome.clientMessageId
-      entry.admittedMessageId = admittedMessageId
+      entry.admitted =
+        outcome.kind === 'queued'
+          ? { messageId: outcome.queued.messageId, queued: true }
+          : { messageId: outcome.clientMessageId, queued: false }
       if (entry.cancelled) {
-        withdrawDelegatedQueuedMessage(
-          this.host,
-          this.sessionId,
-          this.callerKey(),
-          admittedMessageId
-        )
-        return null
-      }
-      if (this.disposed) {
+        // Cancelled during admission: keep watching only until what was admitted is stopped.
+        this.stopCancelled(entry)
+      } else if (this.disposed) {
         return null
       }
       const result = await this.waitForExactTurn(entry, outcome.clientMessageId, fingerprint)
@@ -160,18 +152,12 @@ export class GeminiLiveDelegationManager {
       return
     }
     entry.cancelled = true
-    entry.controller.abort()
     this.onStatus(toolCallId, 'cancelled')
-    if (entry.runningTurnId) {
-      cancelDelegatedRunningTurn(this.host, this.sessionId, this.callerKey(), entry.runningTurnId)
-    } else if (entry.admittedMessageId) {
-      withdrawDelegatedQueuedMessage(
-        this.host,
-        this.sessionId,
-        this.callerKey(),
-        entry.admittedMessageId
-      )
-    }
+    this.stopCancelled(entry)
+  }
+
+  private stopCancelled(entry: ActiveDelegation): void {
+    stopCancelledDelegation(this.host, this.sessionId, this.callerKey(), entry)
   }
 
   cancelAllActive(): void {
@@ -180,14 +166,17 @@ export class GeminiLiveDelegationManager {
     }
   }
 
-  /** Disconnect/hang-up stops watching immediately without cancelling work already running. */
+  /** Disconnect/hang-up stops watching immediately without cancelling work already running;
+   *  a cancelled delegation keeps watching until the turn it admitted is stopped. */
   dispose(): void {
     if (this.disposed) {
       return
     }
     this.disposed = true
     for (const entry of this.active.values()) {
-      entry.controller.abort()
+      if (!entry.cancelled) {
+        entry.controller.abort()
+      }
     }
     this.active.clear()
   }
@@ -277,7 +266,12 @@ export class GeminiLiveDelegationManager {
           return inspected.outcome
         }
         entry.runningTurnId = inspected.runningTurnId
-        if (inspected.blockedOn && entry.lastBlocked !== inspected.blockedOn) {
+        if (entry.cancelled) {
+          if (inspected.runningTurnId) {
+            this.stopCancelled(entry)
+            return null
+          }
+        } else if (inspected.blockedOn && entry.lastBlocked !== inspected.blockedOn) {
           entry.lastBlocked = inspected.blockedOn
           this.onStatus(
             entry.toolCallId,

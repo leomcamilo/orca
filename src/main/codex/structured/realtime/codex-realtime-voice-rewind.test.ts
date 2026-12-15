@@ -125,6 +125,13 @@ it('keeps voice refused after an indeterminate revert timeout until definitive r
   expect(whileUncertain.events).toEqual([{ type: 'refused', reason: 'busy' }])
   expect(starts()).toHaveLength(1)
 
+  // A refused later rewind says nothing about the unknown revert, so the hold stays.
+  await expect(
+    adapter.rewind({ sessionId: 'session-1', fence: 99, beforeTurnId: 'undone' })
+  ).resolves.toEqual({ ok: false, reason: 'invalid-target' })
+  expect(call().events).toEqual([{ type: 'refused', reason: 'busy' }])
+  expect(starts()).toHaveLength(1)
+
   await expect(
     adapter.recoverRewind({
       sessionId: 'session-1',
