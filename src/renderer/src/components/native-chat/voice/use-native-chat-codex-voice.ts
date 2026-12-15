@@ -85,8 +85,7 @@ function useVoiceRelayAvailability(
       current = false
     }
   }, [remoteCodexTarget, capability, probeKey, probe])
-  const unreachable =
-    remoteCodexTarget !== null && remote?.key === probeKey && remote.unreachable
+  const unreachable = remoteCodexTarget !== null && remote?.key === probeKey && remote.unreachable
   useEffect(() => {
     if (!unreachable) {
       return

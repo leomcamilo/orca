@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { getDefaultVoiceSettings } from '../../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { VoiceSettings } from '../../../../../shared/speech/speech-types'
-import {
-  VoiceSettingsPendingMerger,
-  useMergedVoiceSettingsUpdate
-} from './voice-settings-merge'
+import { VoiceSettingsPendingMerger, useMergedVoiceSettingsUpdate } from './voice-settings-merge'
 
 afterEach(() => {
   cleanup()
